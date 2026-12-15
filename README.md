@@ -26,6 +26,10 @@ pnpm dev
 
 打开终端显示的本地地址。首次为空库，到「数据备份 → 生成示例数据」可一键生成 4 班 × 45 人的演示数据。构建与预览使用 `pnpm build` 和 `pnpm preview`。
 
+### 使用前请知悉：数据备份
+
+工作台数据保存在当前浏览器配置文件的 IndexedDB 中，不会自动同步到其他设备。更换设备、浏览器、浏览器配置文件或访问地址后，原数据可能不会显示；清理浏览器站点数据可能导致数据丢失。请定期进入「数据备份」导出 JSON，并存放在安全位置。备份文件未加密，含学生信息时不要公开分享。
+
 建议使用官方 npm registry（`https://registry.npmjs.org`）安装依赖。
 `pnpm-workspace.yaml` 里固定了 `nodeLinker: hoisted`，因为 Node 的 JS 版 `fs.realpathSync` 不解析 Windows junction，pnpm 默认软链结构会让 Vite 找不到 esbuild / rollup。
 
