@@ -83,6 +83,7 @@ export default function MeetPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('events');
   /** 成绩册导出/打印按班级过滤；0 表示全部班级 */
   const [resultClassId, setResultClassId] = useState(0);
+  const [collapsedEventGroups, setCollapsedEventGroups] = useState<Set<string>>(() => new Set());
 
   const activeMeetId = meetId ?? meets?.[0]?.id ?? null;
   const meet = (meets ?? []).find((m) => m.id === activeMeetId);
@@ -154,6 +155,17 @@ export default function MeetPage() {
   }, [events, eventId]);
 
   const activeEvent = (events ?? []).find((e) => e.id === eventId);
+  const visibleEventGroups = (() => {
+    const groups = new Map<string, { category: MeetEvent['category']; group: string; grade?: number; events: MeetEvent[] }>();
+    for (const event of (events ?? []).filter((item) => !gradeFilter || (item.grade ?? 7) === gradeFilter)) {
+      const key = `${event.category}|${event.group}`;
+      const current = groups.get(key) ?? { category: event.category, group: event.group, grade: event.grade, events: [] };
+      current.events.push(event);
+      groups.set(key, current);
+    }
+    const categoryOrder: Record<MeetEvent['category'], number> = { 径赛: 0, 田赛: 1, 趣味: 2 };
+    return [...groups.values()].sort((a, b) => categoryOrder[a.category] - categoryOrder[b.category] || (a.grade ?? 0) - (b.grade ?? 0) || a.group.localeCompare(b.group, 'zh-CN'));
+  })();
 
   function openScheduleSettings(event: MeetEvent) {
     setScheduleEvent(event);
@@ -715,32 +727,35 @@ export default function MeetPage() {
                 <div className="px-5 py-10 text-center text-sm text-slate-400">
                   还没有项目。添加一组常见项目后即可开始报名，也可以只添加需要的项目。
                 </div>
+              ) : visibleEventGroups.length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-400">这个年级还没有项目。</div>
               ) : (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>项目</Th>
-                      <Th className="w-20">类别</Th>
-                      <Th className="w-28">组别</Th>
-                      <Th className="w-20">报名数</Th>
-                      <Th className="w-24">设置</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(events ?? [])
-                      .filter((e) => !gradeFilter || (e.grade ?? 7) === gradeFilter)
-                      .map((e) => (
+                <div className="divide-y divide-slate-200">
+                  {visibleEventGroups.map((group) => (
+                    <section key={`${group.category}|${group.group}`}>
+                      <button type="button" aria-expanded={!collapsedEventGroups.has(`${group.category}|${group.group}`)} onClick={() => setCollapsedEventGroups((previous) => {
+                        const next = new Set(previous);
+                        const key = `${group.category}|${group.group}`;
+                        if (next.has(key)) next.delete(key); else next.add(key);
+                        return next;
+                      })} className="flex w-full flex-wrap items-center gap-2 bg-slate-50 px-5 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500">
+                        <Badge tone={group.category === '径赛' ? 'indigo' : group.category === '田赛' ? 'green' : 'amber'}>{group.category}</Badge>
+                        <span>{group.group}</span>
+                        <span className="text-xs font-normal text-slate-500">{group.events.length} 个项目 · {group.events.reduce((sum, event) => sum + (entryCounts?.get(event.id!) ?? 0), 0)} 人次报名</span>
+                        <span className="ml-auto text-xs font-normal text-indigo-600">{collapsedEventGroups.has(`${group.category}|${group.group}`) ? '展开' : '收起'}</span>
+                      </button>
+                      {!collapsedEventGroups.has(`${group.category}|${group.group}`) ? <>
+                      <Table>
+                        <thead>
+                          <tr><Th>项目</Th><Th className="w-24">报名数</Th><Th className="w-24">设置</Th></tr>
+                        </thead>
+                        <tbody>
+                          {group.events.map((e) => (
                       <tr key={e.id} className="hover:bg-slate-50/70">
                         <Td className="font-medium text-slate-900">
                           {e.name}
                           {e.eventDate ? <div className="mt-0.5 text-xs font-normal text-slate-500">{e.eventDate}{hasEventTime(e) ? ` · ${e.startTime}–${e.endTime}` : ''} · {e.venue || meet?.venue || '场地未填'}</div> : null}
                         </Td>
-                        <Td>
-                          <Badge tone={e.category === '径赛' ? 'indigo' : e.category === '田赛' ? 'green' : 'amber'}>
-                            {e.category}
-                          </Badge>
-                        </Td>
-                        <Td className="text-slate-600">{e.group}</Td>
                         <Td className="text-slate-500">{entryCounts?.get(e.id!) ?? 0}</Td>
                         <Td>
                           <details className="group relative">
@@ -768,9 +783,13 @@ export default function MeetPage() {
                           </details>
                         </Td>
                       </tr>
-                    ))}
-                  </tbody>
-                </Table>
+                          ))}
+                        </tbody>
+                      </Table>
+                      </> : null}
+                    </section>
+                  ))}
+                </div>
               )}
             </Card>
           ) : null}
