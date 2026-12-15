@@ -87,6 +87,7 @@ export interface TimetableSlot {
   /** 1=周一 … 7=周日 */
   weekday: number;
   period: number;
+  venue?: string;
   note?: string;
 }
 
