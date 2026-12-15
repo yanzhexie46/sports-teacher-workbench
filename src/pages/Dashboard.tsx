@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -16,26 +17,16 @@ import { db } from '../db/db';
 import { getCurrentSemester, getCurrentYear } from '../db/repos';
 import { Badge, Card, PageHeader } from '../components/ui';
 import { classLabel, todayISO } from '../lib/format';
+import ScheduleOverview from '../features/progress/ScheduleOverview';
 
 export default function Dashboard() {
+  const [stepsExpanded, setStepsExpanded] = useState(false);
   const year = useLiveQuery(() => getCurrentYear(), []);
   const semester = useLiveQuery(() => getCurrentSemester(), []);
 
   // 今日课次 + 课后待补录的提醒（数据都在本机，本地算，不发请求）
   const todo = useLiveQuery(async () => {
-    const today = todayISO();
     const lessons = await db.lessons.toArray();
-    const todayList = lessons.filter((l) => l.date === today).sort((a, b) => a.period - b.period);
-    const classIds = [...new Set(todayList.map((l) => l.classId))];
-    const classes = await db.classes.bulkGet(classIds);
-    const clsMap = new Map(classes.filter(Boolean).map((c) => [c!.id!, c!]));
-    const labeled = todayList.map((l) => ({
-      id: l.id!,
-      label: clsMap.get(l.classId) ? classLabel(clsMap.get(l.classId)!) : '班级已删除',
-      period: l.period,
-      status: l.status,
-    }));
-
     // 还没填固定课表的班级（排课按学校统一课表，不再逐节手排）
     const currentYear = await db.years.filter((y) => y.isCurrent).first();
     const yearClasses = currentYear ? await db.classes.where('yearId').equals(currentYear.id!).toArray() : [];
@@ -51,7 +42,6 @@ export default function Dashboard() {
 
     const [entryCount, resultCount] = await Promise.all([db.entries.count(), db.results.count()]);
     return {
-      todayList: labeled,
       pendingObs,
       pendingEntries: Math.max(0, entryCount - resultCount),
       noTimetableCount: noTimetable.length,
@@ -128,11 +118,13 @@ export default function Dashboard() {
     {
       done: (stats?.plans ?? 0) > 0,
       title: '建立教案库',
-      desc: '阶段 2 开放：结构化教案与联网检索',
+      desc: '整理教案模板，编辑内容并关联到课次',
       to: '/plans',
       icon: BookOpen,
     },
   ];
+  const completedSteps = steps.filter((step) => step.done).length;
+  const compactSteps = completedSteps >= 7 && !stepsExpanded;
 
   const cards = [
     { label: '班级', value: stats?.classes ?? 0, unit: '个', to: '/settings/classes' },
@@ -153,6 +145,8 @@ export default function Dashboard() {
             : '还没有学年数据，从下面第一步开始'
         }
       />
+
+      <ScheduleOverview semesterId={semester?.id} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
         {cards.map((c) => (
@@ -175,25 +169,7 @@ export default function Dashboard() {
           <h2 className="text-sm font-semibold text-slate-800">今日与待办</h2>
           <span className="text-xs text-slate-400">{todayISO()}</span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            to="/progress"
-            className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
-          >
-            <div className="text-xs text-slate-500">今天要上的课</div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-semibold text-slate-900">{todo?.todayList.length ?? 0}</span>
-              <span className="text-xs text-slate-400">节</span>
-            </div>
-            <div className="mt-1 truncate text-xs text-slate-500">
-              {(todo?.todayList ?? []).length === 0
-                ? '今天没有排课，可在教学进度里排课次'
-                : (todo?.todayList ?? [])
-                    .slice(0, 2)
-                    .map((l) => `${l.label} 第${l.period}节`)
-                    .join('；') + ((todo?.todayList.length ?? 0) > 2 ? ' …' : '')}
-            </div>
-          </Link>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Link
             to="/progress"
             className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
@@ -242,11 +218,12 @@ export default function Dashboard() {
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-800">开始使用</h2>
-            <Badge tone="indigo">
-              {steps.filter((s) => s.done).length} / {steps.length}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge tone="indigo">{completedSteps} / {steps.length}</Badge>
+              {completedSteps >= 7 ? <button type="button" className="text-xs font-medium text-indigo-600 hover:underline" onClick={() => setStepsExpanded((expanded) => !expanded)}>{stepsExpanded ? '收起步骤' : '展开步骤'}</button> : null}
+            </div>
           </div>
-          <ol className="grid gap-1 sm:grid-cols-2">
+          {compactSteps ? <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">上手流程已完成 {completedSteps}/{steps.length}。需要查看或补充步骤时，可点击“展开步骤”。</p> : <ol className="grid gap-1 sm:grid-cols-2">
             {steps.map((s, index) => {
               const Icon = s.icon;
               return (
@@ -272,7 +249,7 @@ export default function Dashboard() {
                 </li>
               );
             })}
-          </ol>
+          </ol>}
         </Card>
 
         <Card className="p-5">
@@ -287,7 +264,7 @@ export default function Dashboard() {
           <div className="mt-4 space-y-2 rounded-lg bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
             <div>建议每学期末导出一次备份，文件名带日期，存到网盘或 U 盘。</div>
             <div>
-              教案库仍是占位页：本地教案结构与联网检索计划在阶段 2 做，其余模块已可用。
+              教案库支持保存和编辑教案模板，也可将教案关联到教学课次。
             </div>
           </div>
         </Card>
