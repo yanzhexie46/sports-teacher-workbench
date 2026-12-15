@@ -77,8 +77,13 @@ export default function ScheduleOverview({ semesterId }: { semesterId?: number }
     }
     const conflicts = new Set([...bySlot.entries()].filter(([, values]) => values.length > 1).map(([key]) => key));
     const weekLessons = lessons.filter((lesson) => lesson.date >= monday && lesson.date <= shiftDate(monday, 6));
-    const todayList = [...todayItems.values()].sort((a, b) => a.period - b.period || a.classId - b.classId)
-      .map((item) => ({ ...item, className: classMap.get(item.classId) ? classLabel(classMap.get(item.classId)!) : '班级已删除' }));
+    const sortedToday = [...todayItems.values()].sort((a, b) => a.period - b.period || a.classId - b.classId);
+    const nextKey = sortedToday.find((item) => !['已上', '停课', '取消'].includes(item.status));
+    const todayList = sortedToday.map((item) => ({
+      ...item,
+      isNext: item === nextKey,
+      className: classMap.get(item.classId) ? classLabel(classMap.get(item.classId)!) : '班级已删除',
+    }));
 
     return {
       todayList,
@@ -135,7 +140,7 @@ export default function ScheduleOverview({ semesterId }: { semesterId?: number }
                       const lesson = schedule.weekLessons.find((item) => item.classId === slot.classId && item.period === period && weekdayOf(item.date) === weekday);
                       const sport = lesson?.unitId ? schedule.unitMap.get(lesson.unitId)?.sport : undefined;
                       return <Link key={slot.id} to={cls?.id ? `/classes/${cls.id}` : '/progress'}
-                        className={`block rounded-md border px-2 py-1.5 leading-snug transition hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${conflict ? 'border-rose-200 bg-white' : 'border-slate-200 bg-white'}`}>
+                        className={`block rounded-md border px-2 py-1.5 leading-snug transition hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${conflict ? 'border-rose-200 bg-white' : 'border-slate-200 bg-white'} ${lesson?.status === '已上' ? 'opacity-60' : ''}`}>
                         <span className="block truncate font-medium text-slate-800">{cls ? classLabel(cls) : '班级已删除'}</span>
                         <span className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-slate-500">
                           <MapPin size={10} aria-hidden="true" />{slot.venue || '未设场地'}{sport ? ` · ${sport}` : ''}
@@ -158,10 +163,10 @@ export default function ScheduleOverview({ semesterId }: { semesterId?: number }
         <div className="mb-2 text-xs font-semibold text-slate-700">今天 · {formatDate(todayISO(), { year: 'numeric', month: '2-digit', day: '2-digit' })}</div>
         {schedule?.todayList.length ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {schedule.todayList.map((item) => <Link key={`${item.classId}-${item.period}`} to={item.lessonId ? `/classes/${item.classId}` : '/progress'}
-            className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 hover:border-indigo-300 hover:bg-indigo-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 hover:border-indigo-300 hover:bg-indigo-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${item.isNext ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-indigo-200' : item.status === '已上' ? 'border-slate-100 bg-slate-50/70 opacity-75' : 'border-slate-200 bg-white'}`}>
             <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">第 {item.period} 节 · {item.className}</span>
               <span className="block truncate text-xs text-slate-500">{item.venue || '未设场地'}{item.sport ? ` · ${item.sport}` : ''}</span></span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${item.status === '已上' ? 'bg-slate-100 text-slate-500' : item.status === '停课' || item.status === '取消' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.status}</span>
+            <span className="flex shrink-0 flex-col items-end gap-1"><span className={`rounded-full px-2 py-0.5 text-[10px] ${item.isNext ? 'bg-indigo-100 text-indigo-700' : item.status === '已上' ? 'bg-slate-100 text-slate-500' : item.status === '停课' || item.status === '取消' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.isNext ? '下一节' : item.status}</span>{item.isNext && item.status !== '固定课表' ? <span className="text-[10px] text-slate-400">{item.status}</span> : null}</span>
           </Link>)}
         </div> : <p className="text-xs text-slate-500">今天没有固定课次</p>}
       </div>
