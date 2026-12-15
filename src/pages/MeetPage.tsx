@@ -1,0 +1,1505 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ExternalLink, Flag, Medal, Plus, Trash2, Users } from 'lucide-react';
+import { db } from '../db/db';
+import type { EntryRow } from '../db/meets';
+import { getCurrentYear, listClasses, listStudentsOfClass } from '../db/repos';
+import {
+  addEntry,
+  addEvent,
+  archiveBests,
+  assignHeats,
+  clearHeats,
+  createMeet,
+  deleteEvent,
+  deleteMeet,
+  deleteRecord,
+  entriesOfEvent,
+  listEvents,
+  listMeets,
+  listRecords,
+  meetBests,
+  removeEntry,
+  resultsOfEvent,
+  saveResult,
+  updateEvent,
+  teamScores,
+} from '../db/meets';
+import type { Grade, MeetEvent, Student } from '../db/types';
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Table, Td, Th } from '../components/ui';
+import { classLabel, gradeLabel, todayISO } from '../lib/format';
+import { downloadCSV, htmlEsc, printDoc } from '../lib/exporters';
+import { downloadXlsx } from '../lib/xlsx';
+import { downloadDocx } from '../lib/docx';
+import { buildOrderBook, buildSignupSheets } from '../db/meetExport';
+
+const TABS = [
+  { key: 'events', label: '1 · 项目' },
+  { key: 'entries', label: '2 · 报名与编排' },
+  { key: 'results', label: '3 · 成绩' },
+] as const;
+
+type SheetEntry = EntryRow & { student: Student };
+
+function hasEventTime(event: MeetEvent): boolean {
+  return Boolean(event.eventDate && event.startTime && event.endTime);
+}
+
+function eventTimesOverlap(a: MeetEvent, b: MeetEvent): boolean {
+  return hasEventTime(a) && hasEventTime(b) && a.eventDate === b.eventDate &&
+    a.startTime! < b.endTime! && b.startTime! < a.endTime!;
+}
+
+async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEvent, studentId: number): Promise<string[]> {
+  const conflicts: string[] = [];
+  for (const other of events) {
+    if (other.id === event.id || !eventTimesOverlap(event, other)) continue;
+    const entries = await entriesOfEvent(other.id!);
+    if (entries.some((row) => row.entry.studentId === studentId)) conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
+  }
+  return conflicts;
+}
+
+const PRESET_EVENTS: Array<Pick<MeetEvent, 'name' | 'category'>> = [
+  { name: '50 米', category: '径赛' },
+  { name: '100 米', category: '径赛' },
+  { name: '200 米', category: '径赛' },
+  { name: '400 米', category: '径赛' },
+  { name: '800 米', category: '径赛' },
+  { name: '1000 米', category: '径赛' },
+  { name: '4×100 米接力', category: '径赛' },
+  { name: '跳高', category: '田赛' },
+  { name: '跳远', category: '田赛' },
+  { name: '立定跳远', category: '田赛' },
+  { name: '实心球', category: '田赛' },
+  { name: '1 分钟跳绳', category: '趣味' },
+];
+
+export default function MeetPage() {
+  const meets = useLiveQuery(() => listMeets(), []);
+  const currentYear = useLiveQuery(() => getCurrentYear(), []);
+  const [meetId, setMeetId] = useState<number | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('events');
+  /** 成绩册导出/打印按班级过滤；0 表示全部班级 */
+  const [resultClassId, setResultClassId] = useState(0);
+
+  const activeMeetId = meetId ?? meets?.[0]?.id ?? null;
+  const meet = (meets ?? []).find((m) => m.id === activeMeetId);
+
+  /** 本届已有报名的班级，用于成绩册按班导出 */
+  const meetClasses = useLiveQuery(async () => {
+    if (!activeMeetId) return [];
+    const evs = await listEvents(activeMeetId);
+    if (!evs.length) return [];
+    const rows = await db.entries.where('eventId').anyOf(evs.map((e) => e.id!)).toArray();
+    const ids = [...new Set(rows.map((r) => r.classId))];
+    const classes = await db.classes.bulkGet(ids);
+    return classes
+      .filter((c): c is NonNullable<typeof c> => !!c)
+      .sort((a, b) => a.grade - b.grade || a.name.localeCompare(b.name));
+  }, [activeMeetId]);
+
+  const resultClassLabel = resultClassId
+    ? (meetClasses ?? []).filter((c) => c.id === resultClassId).map(classLabel)[0] ?? ''
+    : '';
+
+  const entryCounts = useLiveQuery(async () => {
+    const all = await db.entries.toArray();
+    const m = new Map<number, number>();
+    all.forEach((e) => m.set(e.eventId, (m.get(e.eventId) ?? 0) + 1));
+    return m;
+  }, []);
+
+  const events = useLiveQuery(
+    async () => (activeMeetId ? listEvents(activeMeetId) : []),
+    [activeMeetId],
+  );
+
+  const [meetOpen, setMeetOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [presetOpen, setPresetOpen] = useState(false);
+  const [presetGrade, setPresetGrade] = useState<Grade>(7);
+  const [presetGender, setPresetGender] = useState<'男子' | '女子'>('男子');
+  const [flowMessage, setFlowMessage] = useState('');
+  const [meetName, setMeetName] = useState('');
+  const [meetStart, setMeetStart] = useState(todayISO());
+  const [meetEnd, setMeetEnd] = useState(todayISO());
+  const [meetVenue, setMeetVenue] = useState('校田径场');
+
+  const [eventOpen, setEventOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleEvent, setScheduleEvent] = useState<MeetEvent | null>(null);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleStart, setScheduleStart] = useState('');
+  const [scheduleEnd, setScheduleEnd] = useState('');
+  const [scheduleVenue, setScheduleVenue] = useState('');
+  const [evName, setEvName] = useState('50 米');
+  const [evCategory, setEvCategory] = useState<MeetEvent['category']>('径赛');
+  const [evGrade, setEvGrade] = useState<Grade>(7);
+  const [evGender, setEvGender] = useState<'男子' | '女子'>('男子');
+  const [gradeFilter, setGradeFilter] = useState(0);
+  const [evPerClass, setEvPerClass] = useState('3');
+  const [evPerPerson, setEvPerPerson] = useState('2');
+  const [evRecord, setEvRecord] = useState('');
+  const [evRecordHolder, setEvRecordHolder] = useState('');
+  const [evRecordYear, setEvRecordYear] = useState('');
+  const [evLevel2, setEvLevel2] = useState('');
+  const [evDirection, setEvDirection] = useState<'lower' | 'higher'>('lower');
+
+  const [eventId, setEventId] = useState<number | null>(null);
+  useEffect(() => {
+    if (events?.length && !events.some((e) => e.id === eventId)) setEventId(events[0].id ?? null);
+    if (!events?.length) setEventId(null);
+  }, [events, eventId]);
+
+  const activeEvent = (events ?? []).find((e) => e.id === eventId);
+
+  function openScheduleSettings(event: MeetEvent) {
+    setScheduleEvent(event);
+    setScheduleDate(event.eventDate ?? '');
+    setScheduleStart(event.startTime ?? '');
+    setScheduleEnd(event.endTime ?? '');
+    setScheduleVenue(event.venue ?? meet?.venue ?? '');
+    setScheduleOpen(true);
+  }
+
+  async function saveScheduleSettings() {
+    if (!scheduleEvent?.id) return;
+    if (Boolean(scheduleStart) !== Boolean(scheduleEnd) || (scheduleStart && !scheduleDate)) {
+      alert('请同时填写比赛日期、开始时间和结束时间；不安排时段时可只填写场地。');
+      return;
+    }
+    if (scheduleStart && scheduleEnd <= scheduleStart) {
+      alert('结束时间需要晚于开始时间。');
+      return;
+    }
+    const candidate: MeetEvent = {
+      ...scheduleEvent,
+      eventDate: scheduleDate || undefined,
+      startTime: scheduleStart || undefined,
+      endTime: scheduleEnd || undefined,
+      venue: scheduleVenue.trim() || undefined,
+    };
+    const allEvents = await listEvents(scheduleEvent.meetId);
+    const overlaps = allEvents.filter((other) => other.id !== candidate.id && eventTimesOverlap(candidate, other));
+    const warnings: string[] = [];
+    for (const other of overlaps) {
+      const candidateVenue = (candidate.venue || meet?.venue || '').trim().toLocaleLowerCase();
+      const otherVenue = (other.venue || meet?.venue || '').trim().toLocaleLowerCase();
+      if (candidateVenue && candidateVenue === otherVenue) {
+        warnings.push(`场地冲突：${other.name}（${other.startTime}–${other.endTime}，${other.venue || meet?.venue}）`);
+      }
+      const [candidateEntries, otherEntries] = await Promise.all([
+        entriesOfEvent(candidate.id!),
+        entriesOfEvent(other.id!),
+      ]);
+      const otherStudentIds = new Set(otherEntries.map((row) => row.entry.studentId));
+      const sharedStudents = candidateEntries.filter((row) => otherStudentIds.has(row.entry.studentId));
+      if (sharedStudents.length) {
+        warnings.push(`人员冲突：与「${other.name}」有 ${sharedStudents.length} 名相同学生同时参赛`);
+      }
+    }
+    if (warnings.length && !confirm(`${warnings.join('\n')}\n\n仍要保存这个时段吗？`)) return;
+    await updateEvent(candidate.id!, {
+      eventDate: candidate.eventDate,
+      startTime: candidate.startTime,
+      endTime: candidate.endTime,
+      venue: candidate.venue,
+    });
+    setScheduleOpen(false);
+    setFlowMessage(`已保存「${candidate.name}」的时间与场地。`);
+  }
+
+  async function handleCreateMeet() {
+    if (!meetName.trim()) return;
+    const id = await createMeet({
+      name: meetName.trim(),
+      startDate: meetStart,
+      endDate: meetEnd,
+      venue: meetVenue,
+      yearId: currentYear?.id,
+    });
+    setMeetId(id);
+    setMeetOpen(false);
+    setMeetName('');
+  }
+
+  async function handleAddEvent() {
+    if (!activeMeetId) return;
+    await addEvent({
+      meetId: activeMeetId,
+      name: evName,
+      category: evCategory,
+      group: `${gradeLabel(evGrade)}${evGender}`,
+      grade: evGrade,
+      limitPerClass: Number(evPerClass) || undefined,
+      limitPerPerson: Number(evPerPerson) || undefined,
+      direction: evDirection,
+      record: evRecord.trim() || undefined,
+      recordHolder: evRecordHolder.trim() || undefined,
+      recordYear: evRecordYear.trim() || undefined,
+      level2: evLevel2.trim() || undefined,
+    });
+    setEventOpen(false);
+    setEvRecord('');
+    setEvRecordHolder('');
+    setEvRecordYear('');
+    setEvLevel2('');
+  }
+
+  async function seedPresets() {
+    if (!activeMeetId) return;
+    const existing = await listEvents(activeMeetId);
+    const group = `${gradeLabel(presetGrade)}${presetGender}`;
+    let added = 0;
+    for (const p of PRESET_EVENTS) {
+      if (existing.some((event) => event.name === p.name && event.group === group)) continue;
+      await addEvent({
+        meetId: activeMeetId,
+        name: p.name,
+        category: p.category,
+        group,
+        grade: presetGrade,
+        limitPerClass: 3,
+        limitPerPerson: 2,
+      });
+      added += 1;
+    }
+    const refreshedEvents = await listEvents(activeMeetId);
+    const firstEventInGroup = refreshedEvents.find((event) => event.group === group && PRESET_EVENTS.some((preset) => preset.name === event.name));
+    if (firstEventInGroup?.id) setEventId(firstEventInGroup.id);
+    setPresetOpen(false);
+    setGradeFilter(presetGrade);
+    setTab('entries');
+    setFlowMessage(added ? `已为${group}添加 ${added} 个常见项目，接下来可以报名。` : `${group}的常见项目已存在，没有重复添加。`);
+  }
+
+  /** 收集整场运动会的项目 + 报名名单（学生已删除的记录会被过滤掉） */
+  async function collectSheet() {
+    if (!activeMeetId) return [];
+    const evs = await listEvents(activeMeetId);
+    const out: Array<{ ev: MeetEvent; entries: SheetEntry[] }> = [];
+    for (const ev of evs) {
+      const rows = await entriesOfEvent(ev.id!);
+      out.push({ ev, entries: rows.filter((r): r is SheetEntry => !!r.student) });
+    }
+    return out;
+  }
+
+  function sheetTitle(): string {
+    return meet ? `${meet.name}` : '校运会';
+  }
+
+  async function exportOrderCSV() {
+    const data = await collectSheet();
+    if (!data.length) {
+      alert('还没有项目，先添加项目再导出秩序册。');
+      return;
+    }
+    const rows: Array<Array<string | number>> = [['项目', '类别', '组别', '比赛日期', '时间', '场地', '组次', '道次', '序号', '班级', '姓名', '性别']];
+    for (const { ev, entries } of data) {
+      const list = [...entries].sort(
+        (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
+      );
+      if (!list.length) {
+        rows.push([ev.name, ev.category, ev.group, ev.eventDate ?? '', hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '', ev.venue || meet?.venue || '', '', '', '', '', '', '']);
+      }
+      list.forEach((e, i) => {
+        rows.push([
+          ev.name,
+          ev.category,
+          ev.group,
+          ev.eventDate ?? '',
+          hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '',
+          ev.venue || meet?.venue || '',
+          e.entry.heat ?? '',
+          e.entry.lane ?? '',
+          i + 1,
+          e.cls ? classLabel(e.cls) : '',
+          e.student.name,
+          e.student.gender,
+        ]);
+      });
+    }
+    downloadCSV(`秩序册-${sheetTitle()}-${todayISO()}.csv`, rows);
+  }
+
+  /** 报名表（121 统一版）：按 年级 × 性别 分 sheet，另附参赛单位与项目清单 */
+  async function exportSignupXlsx() {
+    if (!activeMeetId) return;
+    try {
+      const { sheets, fileName, overflow } = await buildSignupSheets(activeMeetId);
+      const hasRows = sheets.some((s) => s.rows.length > 4);
+      if (!hasRows) {
+        alert('还没有报名数据，先在「报名」里选学生报名。');
+        return;
+      }
+      downloadXlsx(fileName, sheets);
+      if (overflow > 0) {
+        alert(`已导出，但有 ${overflow} 条报名因模板只有 3 个项目列而未能写入，请手动补。`);
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '导出报名表失败');
+    }
+  }
+
+  /** 秩序册（Word）：对齐 121 的六节目录 */
+  async function exportOrderDocx() {
+    if (!activeMeetId) return;
+    try {
+      const { blocks, fileName, counts } = await buildOrderBook(activeMeetId);
+      if (!counts.people) {
+        alert('还没有报名数据，导出前先在「报名」里录名单。');
+        return;
+      }
+      downloadDocx(fileName, blocks);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '导出秩序册失败');
+    }
+  }
+
+  function coverHtml(totalEntries: number, projectCount: number, classCount: number): string {
+    const meta = meet
+      ? `${meet.startDate}${meet.endDate && meet.endDate !== meet.startDate ? ` ~ ${meet.endDate}` : ''} · ${meet.venue || '场地未填'}`
+      : '';
+    return `<div class="cover">
+      <div class="cover-kicker">秩序册</div>
+      <h1 class="cover-title">${htmlEsc(sheetTitle())}</h1>
+      <div class="cover-meta">${htmlEsc(meta)}</div>
+      <table class="cover-table"><tbody>
+        <tr><th>比赛项目</th><td>${projectCount} 项</td></tr>
+        <tr><th>报名人次</th><td>${totalEntries} 人次</td></tr>
+        <tr><th>参赛班级</th><td>${classCount} 个班</td></tr>
+      </tbody></table>
+          <div class="cover-note">本册按报名名单编排，组次 / 道次以现场检录为准；如需调整请在「校运会 → 报名与编排」里改。</div>
+    </div>`;
+  }
+
+  async function printOrder(mode: 'event' | 'class' = 'event') {
+    const data = await collectSheet();
+    if (!data.length) {
+      alert('还没有项目，先添加项目再打印秩序册。');
+      return;
+    }
+    const totalEntries = data.reduce((n, d) => n + d.entries.length, 0);
+    const classSet = new Map<number, string>();
+    data.forEach((d) =>
+      d.entries.forEach((e) => {
+        if (e.cls) classSet.set(e.cls.id!, classLabel(e.cls));
+      }),
+    );
+
+    if (mode === 'class') {
+      // 按班级装订：每班一页，方便发到各班手上
+      const byClass = new Map<number, Array<{ ev: MeetEvent; e: SheetEntry }>>();
+      data.forEach(({ ev, entries }) => {
+        entries.forEach((e) => {
+          const key = e.cls?.id ?? 0;
+          const list = byClass.get(key) ?? [];
+          list.push({ ev, e });
+          byClass.set(key, list);
+        });
+      });
+      const parts = [...byClass.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([classId, rows]) => {
+          const clsName = classSet.get(classId) ?? '班级已删除';
+          const sorted = rows
+            .slice()
+            .sort(
+              (a, b) =>
+                a.ev.name.localeCompare(b.ev.name, 'zh') ||
+                a.ev.group.localeCompare(b.ev.group, 'zh') ||
+                a.e.student.name.localeCompare(b.e.student.name, 'zh'),
+            )
+            .map(
+              ({ ev, e }, i) => {
+                const slot = ev.eventDate
+                  ? `${ev.eventDate}${hasEventTime(ev) ? ` ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
+                  : '';
+                return `<tr><td class="num">${i + 1}</td><td>${htmlEsc(ev.name)}${slot ? `<div class="sub">${htmlEsc(slot)}</div>` : ''}</td><td>${htmlEsc(
+                  ev.group,
+                )}</td><td class="num">${e.entry.heat ?? ''}</td><td class="num">${
+                  e.entry.lane ?? ''
+                }</td><td>${htmlEsc(e.student.name)}</td><td>${htmlEsc(e.student.gender)}</td></tr>`;
+              },
+            )
+            .join('');
+          return `<h2 class="page">${htmlEsc(clsName)} · 报名项目（${rows.length} 人次）</h2>
+          <table><thead><tr><th style="width:50px">序号</th><th>项目</th><th style="width:90px">组别</th><th style="width:60px">组次</th><th style="width:60px">道次</th><th style="width:100px">姓名</th><th style="width:50px">性别</th></tr></thead><tbody>${sorted}</tbody></table>`;
+        });
+
+      printDoc(
+        `秩序册（按班级）· ${sheetTitle()}`,
+        `${coverHtml(totalEntries, data.length, classSet.size)}${parts.join('')}`,
+      );
+      return;
+    }
+
+    const parts = data.map(({ ev, entries }) => {
+      const list = [...entries].sort(
+        (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
+      );
+      const schedule = ev.eventDate
+        ? `${ev.eventDate}${hasEventTime(ev) ? ` · ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
+        : '';
+      if (!list.length)
+        return `<h2 class="page">${htmlEsc(ev.name)} · ${htmlEsc(ev.group)}<span class="sub">${htmlEsc([ev.category, schedule].filter(Boolean).join(' · '))}</span></h2><div class="empty">暂无报名</div>`;
+      const body = list
+        .map(
+          (e, i) =>
+            `<tr><td class="num">${i + 1}</td><td class="num">${e.entry.heat ?? ''}</td><td class="num">${
+              e.entry.lane ?? ''
+            }</td><td>${htmlEsc(e.cls ? classLabel(e.cls) : '—')}</td><td>${htmlEsc(
+              e.student.name,
+            )}</td><td>${htmlEsc(e.student.gender)}</td></tr>`,
+        )
+        .join('');
+      const hint = list.some((e) => e.entry.heat) ? '' : '（组次/道次未编排，可回报名页点「自动安排组次与道次」）';
+      return `<h2 class="page">${htmlEsc(ev.name)} · ${htmlEsc(ev.group)}<span class="sub">${htmlEsc(
+        [ev.category, `${list.length} 人`, schedule, hint].filter(Boolean).join(' · '),
+      )}</span></h2>
+        <table><thead><tr><th style="width:50px">序号</th><th style="width:60px">组次</th><th style="width:60px">道次</th><th>班级</th><th style="width:110px">姓名</th><th style="width:60px">性别</th></tr></thead><tbody>${body}</tbody></table>`;
+    });
+
+    printDoc(
+      `秩序册 · ${sheetTitle()}`,
+      `${coverHtml(totalEntries, data.length, classSet.size)}${parts.join('')}`,
+    );
+  }
+
+  async function collectResults() {
+    const eventsData = await collectSheet();
+    type Line = {
+      rank: number;
+      classId: number;
+      cls: string;
+      name: string;
+      result: string;
+      points: number;
+      note: string;
+    };
+    const rows: Array<{ ev: MeetEvent; lines: Line[] }> = [];
+    for (const { ev, entries } of eventsData) {
+      const res = await resultsOfEvent(ev.id!);
+      const lines = entries
+        .map((e) => {
+          const r = res.get(e.student.id!);
+          if (!r) return null;
+          const note =
+            r.recordBonus && r.levelBonus
+              ? '破校记录 + 达二级（不叠加）'
+              : r.recordBonus
+                ? '破校记录'
+                : r.levelBonus
+                  ? '达二级'
+                  : '';
+          return {
+            rank: r.rank ?? 0,
+            classId: e.entry.classId,
+            cls: e.cls ? classLabel(e.cls) : '—',
+            name: e.student.name,
+            result: r.result ?? '',
+            points: r.points ?? 0,
+            note,
+          };
+        })
+        .filter((x): x is Line => !!x)
+        .sort((a, b) => (a.rank || 999) - (b.rank || 999));
+      rows.push({ ev, lines });
+    }
+    return rows;
+  }
+
+  /** 按班级过滤成绩行；classId 为 0 表示全部 */
+  async function collectResultsByClass(classId: number) {
+    const data = await collectResults();
+    if (!classId) return data;
+    return data.map(({ ev, lines }) => ({ ev, lines: lines.filter((l) => l.classId === classId) }));
+  }
+
+  async function exportResultCSV() {
+    const data = await collectResultsByClass(resultClassId);
+    const rows: Array<Array<string | number>> = [['项目', '组别', '名次', '班级', '姓名', '成绩', '积分', '加分说明']];
+    data.forEach(({ ev, lines }) => {
+      lines.forEach((l) => rows.push([ev.name, ev.group, l.rank || '', l.cls, l.name, l.result, l.points, l.note]));
+    });
+    if (!resultClassId) {
+      const scores = await teamScores(activeMeetId!);
+      rows.push([]);
+      rows.push(['团体总分', '班级', '金牌', '总分']);
+      scores.forEach((s, i) => rows.push([i + 1, s.cls ? classLabel(s.cls) : '—', s.golds, s.points]));
+    }
+    const suffix = resultClassId ? `-${resultClassLabel}` : '';
+    downloadCSV(`成绩册-${sheetTitle()}${suffix}-${todayISO()}.csv`, rows);
+  }
+
+  async function printResults() {
+    const data = await collectResultsByClass(resultClassId);
+    const scores = await teamScores(activeMeetId!);
+    const parts = data
+      .filter((d) => d.lines.length)
+      .map(({ ev, lines }) => {
+        const body = lines
+          .map(
+            (l) =>
+              `<tr><td class="num">${l.rank || '—'}</td><td>${htmlEsc(l.cls)}</td><td>${htmlEsc(l.name)}</td><td class="num">${htmlEsc(l.result)}</td><td class="num">${l.points || ''}</td><td>${htmlEsc(l.note)}</td></tr>`,
+          )
+          .join('');
+        return `<h2>${htmlEsc(ev.name)} · ${htmlEsc(ev.group)}</h2><table><thead><tr><th style="width:60px">名次</th><th>班级</th><th style="width:110px">姓名</th><th style="width:100px">成绩</th><th style="width:70px">积分</th><th style="width:150px">加分</th></tr></thead><tbody>${body}</tbody></table>`;
+      });
+    const teamBody = scores
+      .map(
+        (s, i) =>
+          `<tr><td class="num">${i + 1}</td><td>${htmlEsc(s.cls ? classLabel(s.cls) : '—')}</td><td class="num">${s.golds}</td><td class="num">${s.points}</td></tr>`,
+      )
+      .join('');
+    const teamTable = `<h2>团体总分</h2><table><thead><tr><th style="width:60px">名次</th><th>班级</th><th style="width:80px">金牌</th><th style="width:80px">总分</th></tr></thead><tbody>${teamBody || '<tr><td colspan="4">暂无成绩</td></tr>'}</tbody></table>`;
+    const meta = meet ? `${meet.startDate} ~ ${meet.endDate} · ${meet.venue || '场地未填'}` : '';
+    printDoc(
+      `成绩册 · ${sheetTitle()}`,
+      `<h1>${htmlEsc(sheetTitle())} 成绩册</h1><div class="meta">${htmlEsc(meta)}</div>${parts.join('') || '<div class="empty">还没有录入成绩</div>'}${teamTable}`,
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="校运会"
+        description="项目 → 报名与编排 → 成绩，按步骤完成一场运动会"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/meets/121">
+              <Button variant="secondary">
+                <ExternalLink size={16} />
+                编排系统（121）
+              </Button>
+            </Link>
+            <Button onClick={() => setMeetOpen(true)}>
+              <Plus size={16} />
+              新建运动会
+            </Button>
+          </div>
+        }
+      />
+
+      {!meets?.length ? (
+        <EmptyState
+          title="还没有运动会"
+          description="先建一场（例如「2026 年秋季田径运动会」），再设项目、收报名。"
+          action={<Button onClick={() => setMeetOpen(true)}>新建运动会</Button>}
+        />
+      ) : (
+        <>
+          <Card className="mb-4 p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-[260px] flex-1">
+                <div className="mb-1 text-xs text-slate-500">选择运动会</div>
+                <Select value={activeMeetId ?? ''} onChange={(e) => setMeetId(Number(e.target.value))}>
+                  {(meets ?? []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="text-xs leading-relaxed text-slate-500">
+                {meet ? (
+                  <>
+                    {meet.startDate} ~ {meet.endDate} · {meet.venue || '场地未填'} · 共 {events?.length ?? 0} 个项目
+                  </>
+                ) : null}
+              </div>
+              {meet ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    if (confirm(`删除「${meet.name}」及其全部项目、报名、成绩？`)) {
+                      void deleteMeet(meet.id!).then(() => setMeetId(null));
+                    }
+                  }}
+                >
+                  <Trash2 size={15} />
+                  删除本场
+                </Button>
+              ) : null}
+            </div>
+          </Card>
+
+          <div className="mb-4 flex gap-1 border-b border-slate-200">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                aria-current={tab === t.key ? 'step' : undefined}
+                onClick={() => setTab(t.key)}
+                className={
+                  tab === t.key
+                    ? 'border-b-2 border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600'
+                    : 'border-b-2 border-transparent px-4 py-2 text-sm text-slate-500 hover:text-slate-800'
+                }
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {flowMessage ? <div role="status" aria-live="polite" className="mb-3 rounded-lg bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{flowMessage}</div> : null}
+
+          {activeMeetId ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5">
+              <div className="text-xs text-slate-500">
+                {tab === 'results'
+                  ? '录入成绩与名次后，积分和团体分会自动计算。'
+                  : tab === 'entries'
+                    ? '选择项目、班级和学生；报名后可自动安排组次与道次。已安排时段会提示撞项。'
+                    : '先从常见项目开始，也可按需要添加单个项目。'
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {tab === 'results' ? (
+                  <>
+                    <Select
+                      value={resultClassId}
+                      onChange={(e) => setResultClassId(Number(e.target.value))}
+                      className="w-44"
+                    >
+                      <option value={0}>全部班级</option>
+                      {(meetClasses ?? []).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {classLabel(c)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button variant="secondary" onClick={() => void exportResultCSV()}>
+                      导出成绩册 CSV
+                    </Button>
+                    <Button variant="secondary" onClick={() => void printResults()}>
+                      打印成绩册
+                    </Button>
+                  </>
+                ) : tab === 'entries' ? <Button variant="secondary" onClick={() => setExportOpen(true)}>导出与打印</Button> : null}
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'events' ? (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  <Flag size={16} className="text-indigo-600" />
+                  项目一览
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Select
+                    value={gradeFilter}
+                    onChange={(ev) => setGradeFilter(Number(ev.target.value))}
+                    className="w-32 py-1 text-xs"
+                  >
+                    <option value={0}>全部年级</option>
+                    <option value={7}>七年级</option>
+                    <option value={8}>八年级</option>
+                    <option value={9}>九年级</option>
+                  </Select>
+                  <Button variant="secondary" className="whitespace-nowrap" onClick={() => setPresetOpen(true)}>
+                    添加常见项目
+                  </Button>
+                  <Button className="whitespace-nowrap" onClick={() => setEventOpen(true)}>
+                    <Plus size={16} />
+                    添加项目
+                  </Button>
+                </div>
+              </div>
+              {(events ?? []).length === 0 ? (
+                <div className="px-5 py-10 text-center text-sm text-slate-400">
+                  还没有项目。添加一组常见项目后即可开始报名，也可以只添加需要的项目。
+                </div>
+              ) : (
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>项目</Th>
+                      <Th className="w-20">类别</Th>
+                      <Th className="w-28">组别</Th>
+                      <Th className="w-20">报名数</Th>
+                      <Th className="w-24">设置</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(events ?? [])
+                      .filter((e) => !gradeFilter || (e.grade ?? 7) === gradeFilter)
+                      .map((e) => (
+                      <tr key={e.id} className="hover:bg-slate-50/70">
+                        <Td className="font-medium text-slate-900">
+                          {e.name}
+                          {e.eventDate ? <div className="mt-0.5 text-xs font-normal text-slate-500">{e.eventDate}{hasEventTime(e) ? ` · ${e.startTime}–${e.endTime}` : ''} · {e.venue || meet?.venue || '场地未填'}</div> : null}
+                        </Td>
+                        <Td>
+                          <Badge tone={e.category === '径赛' ? 'indigo' : e.category === '田赛' ? 'green' : 'amber'}>
+                            {e.category}
+                          </Badge>
+                        </Td>
+                        <Td className="text-slate-600">{e.group}</Td>
+                        <Td className="text-slate-500">{entryCounts?.get(e.id!) ?? 0}</Td>
+                        <Td>
+                          <details className="group relative">
+                            <summary className="cursor-pointer rounded px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50">设置</summary>
+                            <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+                              <Button variant="secondary" className="w-full justify-center" onClick={() => openScheduleSettings(e)}>
+                                设置时间与场地
+                              </Button>
+                              <label className="block text-[11px] text-slate-500">每班限报
+                                <Input type="number" min={1} defaultValue={e.limitPerClass ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerClass: Number(ev.target.value) || undefined })} />
+                              </label>
+                              <label className="block text-[11px] text-slate-500">每人限报
+                                <Input type="number" min={1} defaultValue={e.limitPerPerson ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerPerson: Number(ev.target.value) || undefined })} />
+                              </label>
+                              <label className="block text-[11px] text-slate-500">校记录
+                                <Input defaultValue={e.record ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { record: ev.target.value.trim() || undefined })} />
+                              </label>
+                              <label className="block text-[11px] text-slate-500">国家二级达标
+                                <Input defaultValue={e.level2 ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { level2: ev.target.value.trim() || undefined })} />
+                              </label>
+                              <Button variant="danger" className="w-full justify-center" onClick={() => {
+                                if (confirm(`删除项目「${e.name}」（${e.group}）及其报名、成绩？`)) void deleteEvent(e.id!);
+                              }}><Trash2 size={14} />删除项目</Button>
+                            </div>
+                          </details>
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card>
+          ) : null}
+
+          {tab === 'entries' ? (
+            <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} defaultVenue={meet?.venue ?? ''} />
+          ) : null}
+
+          {tab === 'results' ? (
+            <ResultsPanel
+              meetId={activeMeetId!}
+              events={events ?? []}
+              eventId={eventId}
+              setEventId={setEventId}
+              event={activeEvent}
+            />
+          ) : null}
+        </>
+      )}
+
+      <Modal
+        open={presetOpen}
+        title="添加一组常见项目"
+        description="只为选定年级和组别添加项目；再次添加会跳过已存在的项目。"
+        onClose={() => setPresetOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPresetOpen(false)}>取消</Button>
+            <Button onClick={() => void seedPresets()}>添加 12 个项目</Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="年级">
+            <Select value={presetGrade} onChange={(e) => setPresetGrade(Number(e.target.value) as Grade)}>
+              <option value={7}>七年级</option><option value={8}>八年级</option><option value={9}>九年级</option>
+            </Select>
+          </Field>
+          <Field label="组别">
+            <Select value={presetGender} onChange={(e) => setPresetGender(e.target.value as '男子' | '女子')}>
+              <option value="男子">男子</option><option value="女子">女子</option>
+            </Select>
+          </Field>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">包括短跑、中长跑、接力、跳高、跳远、实心球和跳绳；限报默认每班 3 人、每人 2 项。</p>
+      </Modal>
+
+      <Modal
+        open={exportOpen}
+        title="导出与打印"
+        description="选择要给检录、班级或 121 编排使用的材料。"
+        onClose={() => setExportOpen(false)}
+        footer={<Button variant="secondary" onClick={() => setExportOpen(false)}>完成</Button>}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button variant="secondary" onClick={() => { setExportOpen(false); void exportSignupXlsx(); }}>导出报名表（121）</Button>
+          <Button variant="secondary" onClick={() => { setExportOpen(false); void exportOrderDocx(); }}>导出秩序册 Word</Button>
+          <Button variant="secondary" onClick={() => { setExportOpen(false); void exportOrderCSV(); }}>导出秩序册 CSV</Button>
+          <Button variant="secondary" onClick={() => { setExportOpen(false); void printOrder('event'); }}>打印秩序册（按项目）</Button>
+          <Button variant="secondary" onClick={() => { setExportOpen(false); void printOrder('class'); }}>打印秩序册（按班级）</Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={meetOpen}
+        title="新建运动会"
+        onClose={() => setMeetOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setMeetOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleCreateMeet}>创建</Button>
+          </>
+        }
+      >
+        <Field label="名称">
+          <Input
+            value={meetName}
+            onChange={(e) => setMeetName(e.target.value)}
+            placeholder="例如：2026 年秋季田径运动会"
+          />
+        </Field>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <Field label="开始日期">
+            <Input type="date" value={meetStart} onChange={(e) => setMeetStart(e.target.value)} />
+          </Field>
+          <Field label="结束日期">
+            <Input type="date" value={meetEnd} onChange={(e) => setMeetEnd(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="场地" className="mt-3">
+          <Input value={meetVenue} onChange={(e) => setMeetVenue(e.target.value)} />
+        </Field>
+      </Modal>
+
+      <Modal
+        open={scheduleOpen}
+        title={`设置比赛时间与场地${scheduleEvent ? ` · ${scheduleEvent.name}` : ''}`}
+        description="填写后可检查同一时间的场地与学生冲突；时间可留空。"
+        onClose={() => setScheduleOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setScheduleOpen(false)}>取消</Button>
+            <Button onClick={() => void saveScheduleSettings()}>保存安排</Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="比赛日期">
+            <Input type="date" value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
+          </Field>
+          <Field label="比赛场地">
+            <Input value={scheduleVenue} onChange={(e) => setScheduleVenue(e.target.value)} placeholder="沿用运动会场地" />
+          </Field>
+          <Field label="开始时间">
+            <Input type="time" value={scheduleStart} onChange={(e) => setScheduleStart(e.target.value)} />
+          </Field>
+          <Field label="结束时间">
+            <Input type="time" value={scheduleEnd} onChange={(e) => setScheduleEnd(e.target.value)} />
+          </Field>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">同场地时段重叠，或同一学生在重叠时段报名多个项目时，保存前会提示核对。</p>
+      </Modal>
+
+      <Modal
+        open={eventOpen}
+        title="添加项目"
+        onClose={() => setEventOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEventOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleAddEvent}>添加</Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="项目名称">
+            <Input value={evName} onChange={(e) => setEvName(e.target.value)} />
+          </Field>
+          <Field label="类别">
+            <Select value={evCategory} onChange={(e) => setEvCategory(e.target.value as MeetEvent['category'])}>
+              <option value="径赛">径赛</option>
+              <option value="田赛">田赛</option>
+              <option value="趣味">趣味</option>
+            </Select>
+          </Field>
+          <Field label="参赛年级">
+            <Select value={evGrade} onChange={(e) => setEvGrade(Number(e.target.value) as Grade)}>
+              <option value={7}>七年级</option>
+              <option value={8}>八年级</option>
+              <option value={9}>九年级</option>
+            </Select>
+          </Field>
+          <Field label="组别">
+            <Select value={evGender} onChange={(e) => setEvGender(e.target.value as '男子' | '女子')}>
+              <option value="男子">男子</option>
+              <option value="女子">女子</option>
+            </Select>
+          </Field>
+        </div>
+
+        <details className="mt-4 rounded-lg border border-slate-200 px-3 py-2.5">
+          <summary className="cursor-pointer text-sm font-medium text-slate-600">报名限制与记录规则（选填）</summary>
+          <div className="mt-3 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="每班限报">
+                <Input type="number" min={1} value={evPerClass} onChange={(e) => setEvPerClass(e.target.value)} />
+              </Field>
+              <Field label="每人限报">
+                <Input type="number" min={1} value={evPerPerson} onChange={(e) => setEvPerPerson(e.target.value)} />
+              </Field>
+            </div>
+            <div className="rounded-lg bg-slate-50/60 p-3">
+              <div className="mb-2 text-xs font-medium text-slate-600">记录与达标（用于双倍积分）</div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="成绩方向">
+                  <Select value={evDirection} onChange={(e) => setEvDirection(e.target.value as 'lower' | 'higher')}>
+                    <option value="lower">越小越好（径赛 / 耐力）</option>
+                    <option value="higher">越大越好（田赛 / 跳远 / 投掷）</option>
+                  </Select>
+                </Field>
+                <Field label="校记录成绩">
+                  <Input value={evRecord} onChange={(e) => setEvRecord(e.target.value)} placeholder="例如 7.20 或 5.60" />
+                </Field>
+                <Field label="记录保持者">
+                  <Input value={evRecordHolder} onChange={(e) => setEvRecordHolder(e.target.value)} placeholder="选填，如 张同学" />
+                </Field>
+                <Field label="记录年份">
+                  <Input value={evRecordYear} onChange={(e) => setEvRecordYear(e.target.value)} placeholder="选填，如 2024" />
+                </Field>
+                <Field label="国家二级达标成绩">
+                  <Input value={evLevel2} onChange={(e) => setEvLevel2(e.target.value)} placeholder="例如 6.50" />
+                </Field>
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                破校记录 ×2、达二级 ×2；两项同时完成仍只 ×2（不叠加）。成绩按上面的方向判定大小。
+              </p>
+            </div>
+          </div>
+        </details>
+      </Modal>
+    </div>
+  );
+}
+
+function EntriesPanel({
+  events,
+  eventId,
+  setEventId,
+  event,
+  defaultVenue,
+}: {
+  events: MeetEvent[];
+  eventId: number | null;
+  setEventId: (id: number) => void;
+  event?: MeetEvent;
+  defaultVenue: string;
+}) {
+  const currentYear = useLiveQuery(() => getCurrentYear(), []);
+  const allClasses = useLiveQuery(
+    async () => (currentYear?.id ? listClasses(currentYear.id) : []),
+    [currentYear?.id],
+  );
+  // 项目按年级分开比赛：只列该年级的班
+  const classes = (allClasses ?? []).filter((c) => !event?.grade || c.grade === event.grade);
+  const [classId, setClassId] = useState<number | null>(null);
+  const activeClassId = classes.some((c) => c.id === classId) ? classId : (classes[0]?.id ?? null);
+  const roster = useLiveQuery(
+    async () => (activeClassId ? listStudentsOfClass(activeClassId) : []),
+    [activeClassId],
+  );
+  const rows = useLiveQuery(
+    async () => (eventId ? entriesOfEvent(eventId) : []),
+    [eventId],
+  );
+  const [message, setMessage] = useState('');
+  const [pick, setPick] = useState('');
+
+  const needGender = event?.group.includes('男子')
+    ? '男'
+    : event?.group.includes('女子')
+      ? '女'
+      : null;
+  const entered = new Set((rows ?? []).map((r) => r.entry.studentId));
+
+  async function handleAdd() {
+    if (!event?.id || !activeClassId || !pick) return;
+    const studentId = Number(pick);
+    const conflicts = await findStudentScheduleConflicts(events, event, studentId);
+    if (conflicts.length && !confirm(`该学生已报名同一时段的项目：\n${conflicts.join('\n')}\n\n仍要继续报名吗？`)) return;
+    const res = await addEntry({ event, studentId, classId: activeClassId });
+    setMessage(res.ok ? `已报名：${roster?.find((r) => r.student.id === Number(pick))?.student.name ?? ''}` : res.message);
+    setPick('');
+  }
+
+  if (!events.length) {
+    return <Card className="p-8 text-sm text-slate-500">先在「项目设置」里添加项目，再来收报名。</Card>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <div className="grid gap-3 md:grid-cols-4">
+          <Field label="项目">
+            <Select value={eventId ?? ''} onChange={(e) => setEventId(Number(e.target.value))}>
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {e.group}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="班级">
+            <Select value={activeClassId ?? ''} onChange={(e) => setClassId(Number(e.target.value))}>
+              {(classes ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {classLabel(c)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="学生">
+            <Select value={pick} onChange={(e) => setPick(e.target.value)}>
+              <option value="">选择学生</option>
+              {(roster ?? [])
+                .filter((r) => !entered.has(r.student.id!))
+                .filter((r) => !needGender || r.student.gender === needGender)
+                .map((r) => (
+                  <option key={r.student.id} value={r.student.id}>
+                    {r.enrollment.classNo} 号 · {r.student.name}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <div className="flex items-end">
+            <Button onClick={handleAdd} disabled={!pick}>
+              <Plus size={16} />
+              报名
+            </Button>
+          </div>
+        </div>
+        {message ? <div role="status" aria-live="polite" className="mt-2 text-xs text-slate-500">{message}</div> : null}
+        {event ? (
+          <div className="mt-2 text-xs text-slate-400">
+            每班限报 {event.limitPerClass ?? '不限'} 人 · 每人限报 {event.limitPerPerson ?? '不限'} 项 · 已报{' '}
+            {rows?.length ?? 0} 人
+            {event.eventDate ? ` · ${event.eventDate}${hasEventTime(event) ? ` ${event.startTime}–${event.endTime}` : ''} · ${event.venue || defaultVenue || '场地未填'}` : ''}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+            <Users size={16} className="text-slate-400" />
+            已报名单
+            <span className="ml-1 text-xs font-normal text-slate-400">
+              径赛按成绩蛇形分组、4/5/3/6 道居中；田赛不分道
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={!(rows ?? []).length}
+              onClick={async () => {
+                const r = await assignHeats(eventId!);
+                setMessage(
+                  r.laneBased
+                    ? `已编排 ${r.assigned} 人：${r.heats} 组，按成绩蛇形分配、中间道优先`
+                    : `已按报名顺序排好 ${r.assigned} 人（田赛不分道）`,
+                );
+              }}
+            >
+              自动安排组次与道次
+            </Button>
+            {(rows ?? []).some((r) => r.entry.heat || r.entry.lane) ? (
+              <details className="relative">
+                <summary className="cursor-pointer rounded-md px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100">更多</summary>
+                <div className="absolute right-0 z-10 mt-1 w-48 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+                  <Button variant="danger" className="w-full justify-center" onClick={() => {
+                    if (confirm('清空当前项目所有报名者的组次和道次？')) {
+                      void clearHeats(eventId!).then(() => setMessage('已清空组次/道次，可手动填写'));
+                    }
+                  }}>清空编排</Button>
+                </div>
+              </details>
+            ) : null}
+          </div>
+        </div>
+        {(rows ?? []).length === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-slate-400">还没有人报名。</div>
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>班级</Th>
+                <Th>姓名</Th>
+                <Th>性别</Th>
+                <Th className="w-20">组次</Th>
+                <Th className="w-20">道次</Th>
+                <Th className="w-16" />
+              </tr>
+            </thead>
+            <tbody>
+              {(rows ?? []).map((r) => (
+                <tr key={r.entry.id}>
+                  <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
+                  <Td className="font-medium text-slate-900">
+                    {r.student?.name ?? '—'}
+                    {needGender && r.student && r.student.gender !== needGender ? (
+                      <span className="ml-2 text-[11px] font-normal text-rose-600">性别不符</span>
+                    ) : null}
+                  </Td>
+                  <Td className="text-slate-500">{r.student?.gender ?? '—'}</Td>
+                  <Td className="text-slate-600">{r.entry.heat ?? '—'}</Td>
+                  <Td className="text-slate-600">{r.entry.lane ?? '—'}</Td>
+                  <Td>
+                    <button
+                      type="button"
+                      aria-label={`移除${r.student?.name ?? '学生'}的报名`}
+                      className="rounded p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      onClick={() => void removeEntry(eventId!, r.entry.studentId)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function ResultsPanel({
+  meetId,
+  events,
+  eventId,
+  setEventId,
+  event,
+}: {
+  meetId: number;
+  events: MeetEvent[];
+  eventId: number | null;
+  setEventId: (id: number) => void;
+  event?: MeetEvent;
+}) {
+  const rows = useLiveQuery(
+    async () => (eventId ? entriesOfEvent(eventId) : []),
+    [eventId],
+  );
+  const results = useLiveQuery(
+    async () => (eventId ? resultsOfEvent(eventId) : new Map()),
+    [eventId],
+  );
+  const scores = useLiveQuery(async () => teamScores(meetId), [meetId]);
+
+  const ranked = useMemo(() => {
+    return (rows ?? [])
+      .filter((r) => results?.get(r.entry.studentId)?.rank)
+      .sort((a, b) => (results?.get(a.entry.studentId)?.rank ?? 99) - (results?.get(b.entry.studentId)?.rank ?? 99));
+  }, [rows, results]);
+
+  if (!events.length) {
+    return <Card className="p-8 text-sm text-slate-500">先在「项目设置」里添加项目。</Card>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <div className="max-w-md">
+          <Field label="录入哪个项目的成绩">
+            <Select value={eventId ?? ''} onChange={(e) => setEventId(Number(e.target.value))}>
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name} · {e.group}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <p className="mt-2 text-xs text-slate-400">
+          成绩可填时间/距离/次数，名次填 1–8，积分按 9/7/6/5/4/3/2/1 自动算。
+        </p>
+      </Card>
+
+      <Card>
+        <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3.5 text-sm font-semibold text-slate-800">
+          <Medal size={16} className="text-amber-500" />
+          {event ? `${event.name} · ${event.group}` : '成绩'}
+        </div>
+        {(rows ?? []).length === 0 ? (
+          <div className="px-5 py-10 text-center text-sm text-slate-400">这个项目还没人报名。</div>
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>班级</Th>
+                <Th className="w-28">姓名</Th>
+                <Th className="w-40">成绩</Th>
+                <Th className="w-24">名次</Th>
+                <Th className="w-24">积分</Th>
+                <Th className="w-36">加分</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {(rows ?? []).map((r) => {
+                const res = results?.get(r.entry.studentId);
+                return (
+                  <tr key={r.entry.id}>
+                    <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
+                    <Td className="font-medium text-slate-900">{r.student?.name ?? '—'}</Td>
+                    <Td>
+                      <Input
+                        defaultValue={res?.result ?? ''}
+                        placeholder="13.52 / 4.20 / 7"
+                        className="w-32 py-1 text-sm"
+                        onBlur={(e) => {
+                          if (!event) return;
+                          void saveResult({
+                            eventId: eventId!,
+                            studentId: r.entry.studentId,
+                            result: e.target.value.trim() || undefined,
+                            rank: res?.rank,
+                            event,
+                          });
+                        }}
+                      />
+                    </Td>
+                    <Td>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={8}
+                        defaultValue={res?.rank ?? ''}
+                        placeholder="—"
+                        className="w-20 py-1 text-sm"
+                        onBlur={(e) => {
+                          if (!event) return;
+                          const raw = e.target.value.trim();
+                          void saveResult({
+                            eventId: eventId!,
+                            studentId: r.entry.studentId,
+                            result: res?.result,
+                            rank: raw === '' ? undefined : Number(raw),
+                            event,
+                          });
+                        }}
+                      />
+                    </Td>
+                    <Td>
+                      <span className="font-medium text-slate-800">{res?.points ?? '—'}</span>
+                      {(res?.multiplier ?? 1) > 1 ? (
+                        <span className="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-600">
+                          ×2
+                        </span>
+                      ) : null}
+                    </Td>
+                    <Td>
+                      {res?.recordBonus || res?.levelBonus ? (
+                        <div className="flex flex-wrap gap-1">
+                          {res.recordBonus ? <Badge tone="rose">破校记录</Badge> : null}
+                          {res.levelBonus ? <Badge tone="amber">达二级</Badge> : null}
+                          {res.recordBonus && res.levelBonus ? (
+                            <span className="text-[11px] text-slate-400">不叠加</span>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-slate-800">团体总分</h2>
+          {(scores ?? []).length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">录入名次后这里会自动累计。</p>
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th className="w-16">名次</Th>
+                  <Th>班级</Th>
+                  <Th className="w-24">金牌</Th>
+                  <Th className="w-24">总分</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {(scores ?? []).map((s, i) => (
+                  <tr key={s.classId}>
+                    <Td className="text-slate-400">{i + 1}</Td>
+                    <Td className="font-medium text-slate-900">{s.cls ? classLabel(s.cls) : '—'}</Td>
+                    <Td>{s.golds}</Td>
+                    <Td className="font-semibold">{s.points}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold text-slate-800">本项目前三名</h2>
+          {ranked.slice(0, 3).length === 0 ? (
+            <p className="mt-2 text-sm text-slate-400">还没填名次。</p>
+          ) : (
+            <ol className="mt-3 space-y-2 text-sm">
+              {ranked.slice(0, 3).map((r, i) => (
+                <li key={r.entry.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                  <span className="flex items-center gap-2">
+                    <Badge tone={i === 0 ? 'amber' : i === 1 ? 'slate' : 'indigo'}>{i + 1}</Badge>
+                    <span className="font-medium text-slate-800">{r.student?.name}</span>
+                    <span className="text-xs text-slate-400">{r.cls ? classLabel(r.cls) : ''}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {results?.get(r.entry.studentId)?.result ?? ''}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
+
+      <RecordsPanel meetId={meetId} />
+    </div>
+  );
+}
+
+/** 校记录榜：跨届保存的校记录，本届破纪录可一键收录 */
+function RecordsPanel({ meetId }: { meetId: number }) {
+  const records = useLiveQuery(() => listRecords(), []);
+  const bests = useLiveQuery(() => meetBests(meetId), [meetId]);
+  const meetEvents = useLiveQuery(() => listEvents(meetId), [meetId]);
+  const [msg, setMsg] = useState('');
+
+  const broken = useMemo(() => (bests ?? []).filter((b) => b.brokeRecord), [bests]);
+  /** 还没收录进记录榜的破纪录成绩 */
+  const pending = useMemo(
+    () =>
+      broken.filter(
+        (b) =>
+          !(records ?? []).some(
+            (r) => r.eventName === b.event.name && r.group === b.event.group && r.mark === b.best.mark,
+          ),
+      ),
+    [broken, records],
+  );
+
+  async function archive() {
+    const n = await archiveBests(meetId);
+    setMsg(n > 0 ? `已收录 ${n} 项新纪录到校记录榜` : '没有新的破纪录成绩需要收录');
+  }
+
+  function exportCSV() {
+    const rows: Array<Array<string | number>> = [['项目', '组别', '校记录', '保持者', '年份']];
+    (records ?? []).forEach((r) => rows.push([r.eventName, r.group, r.mark, r.holder, r.year]));
+    downloadCSV(`校记录榜-${todayISO()}.csv`, rows);
+  }
+
+  function printRecords() {
+    const body = (records ?? [])
+      .map(
+        (r) =>
+          `<tr><td>${htmlEsc(r.eventName)}</td><td>${htmlEsc(r.group)}</td><td class="num">${htmlEsc(r.mark)}</td><td>${htmlEsc(r.holder)}</td><td class="num">${htmlEsc(r.year)}</td></tr>`,
+      )
+      .join('');
+    printDoc(
+      '校记录榜',
+      `<h1>校记录榜</h1><div class="meta">导出日期 ${todayISO()}</div><table><thead><tr><th>项目</th><th style="width:110px">组别</th><th style="width:110px">校记录</th><th style="width:120px">保持者</th><th style="width:80px">年份</th></tr></thead><tbody>${body || '<tr><td colspan="5">还没有校记录</td></tr>'}</tbody></table>`,
+    );
+  }
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
+        <div>
+          <div className="text-sm font-semibold text-slate-800">校记录榜</div>
+          <div className="mt-0.5 text-xs text-slate-500">
+            跨届保存；本届破校记录的成绩可以一键收录，同名项目+组别会覆盖旧记录
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => void archive()}>
+            收录本届破纪录
+          </Button>
+          <Button variant="secondary" onClick={exportCSV}>
+            导出 CSV
+          </Button>
+          <Button variant="secondary" onClick={printRecords}>
+            打印
+          </Button>
+        </div>
+      </div>
+
+      {msg ? <div className="px-5 pt-3 text-xs text-indigo-600">{msg}</div> : null}
+
+      {pending.length ? (
+        <div className="px-5 pt-3 text-xs text-slate-500">
+          本届待收录：
+          {pending
+            .slice(0, 4)
+            .map((b) => `${b.event.name}·${b.event.group} ${b.best.mark}（${b.best.student?.name ?? '—'}）`)
+            .join('、')}
+          {pending.length > 4 ? ` 等 ${pending.length} 项` : ''}
+        </div>
+      ) : null}
+
+      {(records ?? []).length === 0 ? (
+        <div className="px-5 py-8 text-center text-sm text-slate-400">
+          还没有校记录。录入成绩并填了项目记录后，点「收录本届破纪录」就会写进这里。
+        </div>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>项目</Th>
+              <Th className="w-32">组别</Th>
+              <Th className="w-28">校记录</Th>
+              <Th className="w-32">保持者</Th>
+              <Th className="w-24">年份</Th>
+              <Th className="w-16" />
+            </tr>
+          </thead>
+          <tbody>
+            {(records ?? []).map((r) => {
+              const ev = (meetEvents ?? []).find((e) => e.name === r.eventName && e.group === r.group);
+              const evMark = ev?.record ?? '';
+              const mismatch = !!evMark && evMark.trim() !== r.mark.trim();
+              return (
+                <tr key={r.id} className="hover:bg-slate-50/70">
+                  <Td className="font-medium text-slate-900">{r.eventName}</Td>
+                  <Td className="text-slate-600">{r.group}</Td>
+                  <Td>
+                    <div className="font-semibold text-slate-800">{r.mark}</div>
+                    {mismatch ? (
+                      <div className="text-[11px] text-slate-400">项目设置里是 {evMark}</div>
+                    ) : null}
+                  </Td>
+                  <Td className="text-slate-700">{r.holder}</Td>
+                  <Td className="text-slate-500">{r.year}</Td>
+                  <Td>
+                    <button
+                      type="button"
+                      title="删除这条记录"
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      onClick={() => void deleteRecord(r.id!)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+

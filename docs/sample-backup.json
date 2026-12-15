@@ -1,0 +1,3916 @@
+{
+  "app": "sports-teacher-workbench",
+  "schemaVersion": 1,
+  "exportedAt": "2026-11-09T15:32:17.092Z",
+  "tables": {
+    "years": [
+      {
+        "name": "2026-2027",
+        "startDate": "2026-09-01",
+        "endDate": "2027-08-31",
+        "isCurrent": true,
+        "createdAt": 1794238293428,
+        "id": 7
+      },
+      {
+        "name": "2027-2028",
+        "startDate": "2027-09-01",
+        "endDate": "2028-08-31",
+        "isCurrent": false,
+        "createdAt": 1794238293486,
+        "id": 8
+      }
+    ],
+    "semesters": [
+      {
+        "yearId": 7,
+        "name": "上学期",
+        "startDate": "2026-09-01",
+        "endDate": "2027-01-31",
+        "isCurrent": true,
+        "id": 13
+      },
+      {
+        "yearId": 7,
+        "name": "下学期",
+        "startDate": "2027-02-01",
+        "endDate": "2027-07-15",
+        "isCurrent": false,
+        "id": 14
+      },
+      {
+        "yearId": 8,
+        "name": "上学期",
+        "startDate": "2027-09-01",
+        "endDate": "2028-01-31",
+        "isCurrent": true,
+        "id": 15
+      },
+      {
+        "yearId": 8,
+        "name": "下学期",
+        "startDate": "2028-02-01",
+        "endDate": "2028-07-15",
+        "isCurrent": false,
+        "id": 16
+      }
+    ],
+    "classes": [
+      {
+        "yearId": 7,
+        "grade": 7,
+        "name": "1班",
+        "expectedSize": 45,
+        "createdAt": 1794238293442,
+        "id": 21
+      },
+      {
+        "yearId": 7,
+        "grade": 8,
+        "name": "1班",
+        "expectedSize": 45,
+        "createdAt": 1794238293455,
+        "id": 22
+      },
+      {
+        "yearId": 7,
+        "grade": 9,
+        "name": "1班",
+        "expectedSize": 45,
+        "createdAt": 1794238293467,
+        "id": 23
+      },
+      {
+        "yearId": 7,
+        "grade": 7,
+        "name": "2班",
+        "expectedSize": 45,
+        "createdAt": 1794238293477,
+        "id": 24
+      },
+      {
+        "yearId": 8,
+        "grade": 8,
+        "name": "1班",
+        "expectedSize": 45,
+        "createdAt": 1794238293492,
+        "id": 25
+      },
+      {
+        "yearId": 8,
+        "grade": 9,
+        "name": "1班",
+        "expectedSize": 45,
+        "createdAt": 1794238293592,
+        "id": 26
+      },
+      {
+        "yearId": 8,
+        "grade": 8,
+        "name": "2班",
+        "expectedSize": 45,
+        "createdAt": 1794238293692,
+        "id": 27
+      }
+    ],
+    "students": [
+      {
+        "name": "王一诺",
+        "gender": "男",
+        "schoolNo": "20260001",
+        "createdAt": 1794238293446,
+        "id": 545
+      },
+      {
+        "name": "李一诺",
+        "gender": "女",
+        "schoolNo": "20260002",
+        "createdAt": 1794238293446,
+        "id": 546
+      },
+      {
+        "name": "张一诺",
+        "gender": "男",
+        "schoolNo": "20260003",
+        "createdAt": 1794238293446,
+        "id": 547
+      },
+      {
+        "name": "刘一诺",
+        "gender": "女",
+        "schoolNo": "20260004",
+        "createdAt": 1794238293446,
+        "id": 548
+      },
+      {
+        "name": "陈一诺",
+        "gender": "男",
+        "schoolNo": "20260005",
+        "createdAt": 1794238293446,
+        "id": 549
+      },
+      {
+        "name": "杨一诺",
+        "gender": "女",
+        "schoolNo": "20260006",
+        "createdAt": 1794238293446,
+        "id": 550
+      },
+      {
+        "name": "赵一诺",
+        "gender": "男",
+        "schoolNo": "20260007",
+        "createdAt": 1794238293446,
+        "id": 551
+      },
+      {
+        "name": "黄一诺",
+        "gender": "女",
+        "schoolNo": "20260008",
+        "createdAt": 1794238293446,
+        "id": 552
+      },
+      {
+        "name": "周一诺",
+        "gender": "男",
+        "schoolNo": "20260009",
+        "createdAt": 1794238293446,
+        "id": 553
+      },
+      {
+        "name": "吴一诺",
+        "gender": "女",
+        "schoolNo": "20260010",
+        "createdAt": 1794238293446,
+        "id": 554
+      },
+      {
+        "name": "徐一诺",
+        "gender": "男",
+        "schoolNo": "20260011",
+        "createdAt": 1794238293446,
+        "id": 555
+      },
+      {
+        "name": "孙一诺",
+        "gender": "女",
+        "schoolNo": "20260012",
+        "createdAt": 1794238293446,
+        "id": 556
+      },
+      {
+        "name": "马一诺",
+        "gender": "男",
+        "schoolNo": "20260013",
+        "createdAt": 1794238293446,
+        "id": 557
+      },
+      {
+        "name": "朱一诺",
+        "gender": "女",
+        "schoolNo": "20260014",
+        "createdAt": 1794238293446,
+        "id": 558
+      },
+      {
+        "name": "胡一诺",
+        "gender": "男",
+        "schoolNo": "20260015",
+        "createdAt": 1794238293446,
+        "id": 559
+      },
+      {
+        "name": "郭一诺",
+        "gender": "女",
+        "schoolNo": "20260016",
+        "createdAt": 1794238293446,
+        "id": 560
+      },
+      {
+        "name": "何一诺",
+        "gender": "男",
+        "schoolNo": "20260017",
+        "createdAt": 1794238293446,
+        "id": 561
+      },
+      {
+        "name": "高一诺",
+        "gender": "女",
+        "schoolNo": "20260018",
+        "createdAt": 1794238293446,
+        "id": 562
+      },
+      {
+        "name": "林一诺",
+        "gender": "男",
+        "schoolNo": "20260019",
+        "createdAt": 1794238293446,
+        "id": 563
+      },
+      {
+        "name": "罗一诺",
+        "gender": "女",
+        "schoolNo": "20260020",
+        "createdAt": 1794238293446,
+        "id": 564
+      },
+      {
+        "name": "郑一诺",
+        "gender": "男",
+        "schoolNo": "20260021",
+        "createdAt": 1794238293446,
+        "id": 565
+      },
+      {
+        "name": "梁一诺",
+        "gender": "女",
+        "schoolNo": "20260022",
+        "createdAt": 1794238293446,
+        "id": 566
+      },
+      {
+        "name": "谢一诺",
+        "gender": "男",
+        "schoolNo": "20260023",
+        "createdAt": 1794238293446,
+        "id": 567
+      },
+      {
+        "name": "宋一诺",
+        "gender": "女",
+        "schoolNo": "20260024",
+        "createdAt": 1794238293446,
+        "id": 568
+      },
+      {
+        "name": "唐一诺",
+        "gender": "男",
+        "schoolNo": "20260025",
+        "createdAt": 1794238293446,
+        "id": 569
+      },
+      {
+        "name": "许一诺",
+        "gender": "女",
+        "schoolNo": "20260026",
+        "createdAt": 1794238293446,
+        "id": 570
+      },
+      {
+        "name": "韩一诺",
+        "gender": "男",
+        "schoolNo": "20260027",
+        "createdAt": 1794238293446,
+        "id": 571
+      },
+      {
+        "name": "冯一诺",
+        "gender": "女",
+        "schoolNo": "20260028",
+        "createdAt": 1794238293446,
+        "id": 572
+      },
+      {
+        "name": "邓一诺",
+        "gender": "男",
+        "schoolNo": "20260029",
+        "createdAt": 1794238293446,
+        "id": 573
+      },
+      {
+        "name": "曹一诺",
+        "gender": "女",
+        "schoolNo": "20260030",
+        "createdAt": 1794238293446,
+        "id": 574
+      },
+      {
+        "name": "彭一诺",
+        "gender": "男",
+        "schoolNo": "20260031",
+        "createdAt": 1794238293446,
+        "id": 575
+      },
+      {
+        "name": "曾一诺",
+        "gender": "女",
+        "schoolNo": "20260032",
+        "createdAt": 1794238293446,
+        "id": 576
+      },
+      {
+        "name": "肖一诺",
+        "gender": "男",
+        "schoolNo": "20260033",
+        "createdAt": 1794238293446,
+        "id": 577
+      },
+      {
+        "name": "田一诺",
+        "gender": "女",
+        "schoolNo": "20260034",
+        "createdAt": 1794238293446,
+        "id": 578
+      },
+      {
+        "name": "董一诺",
+        "gender": "男",
+        "schoolNo": "20260035",
+        "createdAt": 1794238293446,
+        "id": 579
+      },
+      {
+        "name": "袁一诺",
+        "gender": "女",
+        "schoolNo": "20260036",
+        "createdAt": 1794238293446,
+        "id": 580
+      },
+      {
+        "name": "潘一诺",
+        "gender": "男",
+        "schoolNo": "20260037",
+        "createdAt": 1794238293446,
+        "id": 581
+      },
+      {
+        "name": "于一诺",
+        "gender": "女",
+        "schoolNo": "20260038",
+        "createdAt": 1794238293446,
+        "id": 582
+      },
+      {
+        "name": "蒋一诺",
+        "gender": "男",
+        "schoolNo": "20260039",
+        "createdAt": 1794238293446,
+        "id": 583
+      },
+      {
+        "name": "蔡一诺",
+        "gender": "女",
+        "schoolNo": "20260040",
+        "createdAt": 1794238293446,
+        "id": 584
+      },
+      {
+        "name": "余一诺",
+        "gender": "男",
+        "schoolNo": "20260041",
+        "createdAt": 1794238293446,
+        "id": 585
+      },
+      {
+        "name": "杜一诺",
+        "gender": "女",
+        "schoolNo": "20260042",
+        "createdAt": 1794238293446,
+        "id": 586
+      },
+      {
+        "name": "叶一诺",
+        "gender": "男",
+        "schoolNo": "20260043",
+        "createdAt": 1794238293446,
+        "id": 587
+      },
+      {
+        "name": "程一诺",
+        "gender": "女",
+        "schoolNo": "20260044",
+        "createdAt": 1794238293446,
+        "id": 588
+      },
+      {
+        "name": "苏一诺",
+        "gender": "男",
+        "schoolNo": "20260045",
+        "createdAt": 1794238293446,
+        "id": 589
+      },
+      {
+        "name": "魏一诺",
+        "gender": "女",
+        "schoolNo": "20250046",
+        "createdAt": 1794238293456,
+        "id": 590
+      },
+      {
+        "name": "吕一诺",
+        "gender": "男",
+        "schoolNo": "20250047",
+        "createdAt": 1794238293456,
+        "id": 591
+      },
+      {
+        "name": "丁一诺",
+        "gender": "女",
+        "schoolNo": "20250048",
+        "createdAt": 1794238293456,
+        "id": 592
+      },
+      {
+        "name": "任一诺",
+        "gender": "男",
+        "schoolNo": "20250049",
+        "createdAt": 1794238293456,
+        "id": 593
+      },
+      {
+        "name": "沈一诺",
+        "gender": "女",
+        "schoolNo": "20250050",
+        "createdAt": 1794238293456,
+        "id": 594
+      },
+      {
+        "name": "姚一诺",
+        "gender": "男",
+        "schoolNo": "20250051",
+        "createdAt": 1794238293456,
+        "id": 595
+      },
+      {
+        "name": "卢一诺",
+        "gender": "女",
+        "schoolNo": "20250052",
+        "createdAt": 1794238293456,
+        "id": 596
+      },
+      {
+        "name": "姜一诺",
+        "gender": "男",
+        "schoolNo": "20250053",
+        "createdAt": 1794238293456,
+        "id": 597
+      },
+      {
+        "name": "崔一诺",
+        "gender": "女",
+        "schoolNo": "20250054",
+        "createdAt": 1794238293456,
+        "id": 598
+      },
+      {
+        "name": "钟一诺",
+        "gender": "男",
+        "schoolNo": "20250055",
+        "createdAt": 1794238293456,
+        "id": 599
+      },
+      {
+        "name": "谭一诺",
+        "gender": "女",
+        "schoolNo": "20250056",
+        "createdAt": 1794238293456,
+        "id": 600
+      },
+      {
+        "name": "陆一诺",
+        "gender": "男",
+        "schoolNo": "20250057",
+        "createdAt": 1794238293456,
+        "id": 601
+      },
+      {
+        "name": "汪一诺",
+        "gender": "女",
+        "schoolNo": "20250058",
+        "createdAt": 1794238293456,
+        "id": 602
+      },
+      {
+        "name": "范一诺",
+        "gender": "男",
+        "schoolNo": "20250059",
+        "createdAt": 1794238293456,
+        "id": 603
+      },
+      {
+        "name": "金一诺",
+        "gender": "女",
+        "schoolNo": "20250060",
+        "createdAt": 1794238293456,
+        "id": 604
+      },
+      {
+        "name": "石一诺",
+        "gender": "男",
+        "schoolNo": "20250061",
+        "createdAt": 1794238293456,
+        "id": 605
+      },
+      {
+        "name": "廖一诺",
+        "gender": "女",
+        "schoolNo": "20250062",
+        "createdAt": 1794238293456,
+        "id": 606
+      },
+      {
+        "name": "贾一诺",
+        "gender": "男",
+        "schoolNo": "20250063",
+        "createdAt": 1794238293456,
+        "id": 607
+      },
+      {
+        "name": "夏一诺",
+        "gender": "女",
+        "schoolNo": "20250064",
+        "createdAt": 1794238293456,
+        "id": 608
+      },
+      {
+        "name": "韦一诺",
+        "gender": "男",
+        "schoolNo": "20250065",
+        "createdAt": 1794238293456,
+        "id": 609
+      },
+      {
+        "name": "付一诺",
+        "gender": "女",
+        "schoolNo": "20250066",
+        "createdAt": 1794238293456,
+        "id": 610
+      },
+      {
+        "name": "方一诺",
+        "gender": "男",
+        "schoolNo": "20250067",
+        "createdAt": 1794238293456,
+        "id": 611
+      },
+      {
+        "name": "白一诺",
+        "gender": "女",
+        "schoolNo": "20250068",
+        "createdAt": 1794238293456,
+        "id": 612
+      },
+      {
+        "name": "邹一诺",
+        "gender": "男",
+        "schoolNo": "20250069",
+        "createdAt": 1794238293456,
+        "id": 613
+      },
+      {
+        "name": "孟一诺",
+        "gender": "女",
+        "schoolNo": "20250070",
+        "createdAt": 1794238293456,
+        "id": 614
+      },
+      {
+        "name": "熊一诺",
+        "gender": "男",
+        "schoolNo": "20250071",
+        "createdAt": 1794238293456,
+        "id": 615
+      },
+      {
+        "name": "秦一诺",
+        "gender": "女",
+        "schoolNo": "20250072",
+        "createdAt": 1794238293456,
+        "id": 616
+      },
+      {
+        "name": "邱一诺",
+        "gender": "男",
+        "schoolNo": "20250073",
+        "createdAt": 1794238293456,
+        "id": 617
+      },
+      {
+        "name": "江一诺",
+        "gender": "女",
+        "schoolNo": "20250074",
+        "createdAt": 1794238293456,
+        "id": 618
+      },
+      {
+        "name": "尹一诺",
+        "gender": "男",
+        "schoolNo": "20250075",
+        "createdAt": 1794238293456,
+        "id": 619
+      },
+      {
+        "name": "薛一诺",
+        "gender": "女",
+        "schoolNo": "20250076",
+        "createdAt": 1794238293456,
+        "id": 620
+      },
+      {
+        "name": "闫一诺",
+        "gender": "男",
+        "schoolNo": "20250077",
+        "createdAt": 1794238293456,
+        "id": 621
+      },
+      {
+        "name": "段一诺",
+        "gender": "女",
+        "schoolNo": "20250078",
+        "createdAt": 1794238293456,
+        "id": 622
+      },
+      {
+        "name": "雷一诺",
+        "gender": "男",
+        "schoolNo": "20250079",
+        "createdAt": 1794238293456,
+        "id": 623
+      },
+      {
+        "name": "侯一诺",
+        "gender": "女",
+        "schoolNo": "20250080",
+        "createdAt": 1794238293456,
+        "id": 624
+      },
+      {
+        "name": "龙一诺",
+        "gender": "男",
+        "schoolNo": "20250081",
+        "createdAt": 1794238293456,
+        "id": 625
+      },
+      {
+        "name": "史一诺",
+        "gender": "女",
+        "schoolNo": "20250082",
+        "createdAt": 1794238293456,
+        "id": 626
+      },
+      {
+        "name": "陶一诺",
+        "gender": "男",
+        "schoolNo": "20250083",
+        "createdAt": 1794238293456,
+        "id": 627
+      },
+      {
+        "name": "黎一诺",
+        "gender": "女",
+        "schoolNo": "20250084",
+        "createdAt": 1794238293456,
+        "id": 628
+      },
+      {
+        "name": "贺一诺",
+        "gender": "男",
+        "schoolNo": "20250085",
+        "createdAt": 1794238293456,
+        "id": 629
+      },
+      {
+        "name": "顾一诺",
+        "gender": "女",
+        "schoolNo": "20250086",
+        "createdAt": 1794238293456,
+        "id": 630
+      },
+      {
+        "name": "毛一诺",
+        "gender": "男",
+        "schoolNo": "20250087",
+        "createdAt": 1794238293456,
+        "id": 631
+      },
+      {
+        "name": "郝一诺",
+        "gender": "女",
+        "schoolNo": "20250088",
+        "createdAt": 1794238293456,
+        "id": 632
+      },
+      {
+        "name": "龚一诺",
+        "gender": "男",
+        "schoolNo": "20250089",
+        "createdAt": 1794238293456,
+        "id": 633
+      },
+      {
+        "name": "邵一诺",
+        "gender": "女",
+        "schoolNo": "20250090",
+        "createdAt": 1794238293456,
+        "id": 634
+      },
+      {
+        "name": "万一诺",
+        "gender": "男",
+        "schoolNo": "20240091",
+        "createdAt": 1794238293469,
+        "id": 635
+      },
+      {
+        "name": "钱一诺",
+        "gender": "女",
+        "schoolNo": "20240092",
+        "createdAt": 1794238293469,
+        "id": 636
+      },
+      {
+        "name": "严一诺",
+        "gender": "男",
+        "schoolNo": "20240093",
+        "createdAt": 1794238293469,
+        "id": 637
+      },
+      {
+        "name": "覃一诺",
+        "gender": "女",
+        "schoolNo": "20240094",
+        "createdAt": 1794238293469,
+        "id": 638
+      },
+      {
+        "name": "武一诺",
+        "gender": "男",
+        "schoolNo": "20240095",
+        "createdAt": 1794238293469,
+        "id": 639
+      },
+      {
+        "name": "戴一诺",
+        "gender": "女",
+        "schoolNo": "20240096",
+        "createdAt": 1794238293469,
+        "id": 640
+      },
+      {
+        "name": "莫一诺",
+        "gender": "男",
+        "schoolNo": "20240097",
+        "createdAt": 1794238293469,
+        "id": 641
+      },
+      {
+        "name": "孔一诺",
+        "gender": "女",
+        "schoolNo": "20240098",
+        "createdAt": 1794238293469,
+        "id": 642
+      },
+      {
+        "name": "向一诺",
+        "gender": "男",
+        "schoolNo": "20240099",
+        "createdAt": 1794238293469,
+        "id": 643
+      },
+      {
+        "name": "汤一诺",
+        "gender": "女",
+        "schoolNo": "20240100",
+        "createdAt": 1794238293469,
+        "id": 644
+      },
+      {
+        "name": "王子涵",
+        "gender": "男",
+        "schoolNo": "20240101",
+        "createdAt": 1794238293469,
+        "id": 645
+      },
+      {
+        "name": "李子涵",
+        "gender": "女",
+        "schoolNo": "20240102",
+        "createdAt": 1794238293469,
+        "id": 646
+      },
+      {
+        "name": "张子涵",
+        "gender": "男",
+        "schoolNo": "20240103",
+        "createdAt": 1794238293469,
+        "id": 647
+      },
+      {
+        "name": "刘子涵",
+        "gender": "女",
+        "schoolNo": "20240104",
+        "createdAt": 1794238293469,
+        "id": 648
+      },
+      {
+        "name": "陈子涵",
+        "gender": "男",
+        "schoolNo": "20240105",
+        "createdAt": 1794238293469,
+        "id": 649
+      },
+      {
+        "name": "杨子涵",
+        "gender": "女",
+        "schoolNo": "20240106",
+        "createdAt": 1794238293469,
+        "id": 650
+      },
+      {
+        "name": "赵子涵",
+        "gender": "男",
+        "schoolNo": "20240107",
+        "createdAt": 1794238293469,
+        "id": 651
+      },
+      {
+        "name": "黄子涵",
+        "gender": "女",
+        "schoolNo": "20240108",
+        "createdAt": 1794238293469,
+        "id": 652
+      },
+      {
+        "name": "周子涵",
+        "gender": "男",
+        "schoolNo": "20240109",
+        "createdAt": 1794238293469,
+        "id": 653
+      },
+      {
+        "name": "吴子涵",
+        "gender": "女",
+        "schoolNo": "20240110",
+        "createdAt": 1794238293469,
+        "id": 654
+      },
+      {
+        "name": "徐子涵",
+        "gender": "男",
+        "schoolNo": "20240111",
+        "createdAt": 1794238293469,
+        "id": 655
+      },
+      {
+        "name": "孙子涵",
+        "gender": "女",
+        "schoolNo": "20240112",
+        "createdAt": 1794238293469,
+        "id": 656
+      },
+      {
+        "name": "马子涵",
+        "gender": "男",
+        "schoolNo": "20240113",
+        "createdAt": 1794238293469,
+        "id": 657
+      },
+      {
+        "name": "朱子涵",
+        "gender": "女",
+        "schoolNo": "20240114",
+        "createdAt": 1794238293469,
+        "id": 658
+      },
+      {
+        "name": "胡子涵",
+        "gender": "男",
+        "schoolNo": "20240115",
+        "createdAt": 1794238293469,
+        "id": 659
+      },
+      {
+        "name": "郭子涵",
+        "gender": "女",
+        "schoolNo": "20240116",
+        "createdAt": 1794238293469,
+        "id": 660
+      },
+      {
+        "name": "何子涵",
+        "gender": "男",
+        "schoolNo": "20240117",
+        "createdAt": 1794238293469,
+        "id": 661
+      },
+      {
+        "name": "高子涵",
+        "gender": "女",
+        "schoolNo": "20240118",
+        "createdAt": 1794238293469,
+        "id": 662
+      },
+      {
+        "name": "林子涵",
+        "gender": "男",
+        "schoolNo": "20240119",
+        "createdAt": 1794238293469,
+        "id": 663
+      },
+      {
+        "name": "罗子涵",
+        "gender": "女",
+        "schoolNo": "20240120",
+        "createdAt": 1794238293469,
+        "id": 664
+      },
+      {
+        "name": "郑子涵",
+        "gender": "男",
+        "schoolNo": "20240121",
+        "createdAt": 1794238293469,
+        "id": 665
+      },
+      {
+        "name": "梁子涵",
+        "gender": "女",
+        "schoolNo": "20240122",
+        "createdAt": 1794238293469,
+        "id": 666
+      },
+      {
+        "name": "谢子涵",
+        "gender": "男",
+        "schoolNo": "20240123",
+        "createdAt": 1794238293469,
+        "id": 667
+      },
+      {
+        "name": "宋子涵",
+        "gender": "女",
+        "schoolNo": "20240124",
+        "createdAt": 1794238293469,
+        "id": 668
+      },
+      {
+        "name": "唐子涵",
+        "gender": "男",
+        "schoolNo": "20240125",
+        "createdAt": 1794238293469,
+        "id": 669
+      },
+      {
+        "name": "许子涵",
+        "gender": "女",
+        "schoolNo": "20240126",
+        "createdAt": 1794238293469,
+        "id": 670
+      },
+      {
+        "name": "韩子涵",
+        "gender": "男",
+        "schoolNo": "20240127",
+        "createdAt": 1794238293469,
+        "id": 671
+      },
+      {
+        "name": "冯子涵",
+        "gender": "女",
+        "schoolNo": "20240128",
+        "createdAt": 1794238293469,
+        "id": 672
+      },
+      {
+        "name": "邓子涵",
+        "gender": "男",
+        "schoolNo": "20240129",
+        "createdAt": 1794238293469,
+        "id": 673
+      },
+      {
+        "name": "曹子涵",
+        "gender": "女",
+        "schoolNo": "20240130",
+        "createdAt": 1794238293469,
+        "id": 674
+      },
+      {
+        "name": "彭子涵",
+        "gender": "男",
+        "schoolNo": "20240131",
+        "createdAt": 1794238293469,
+        "id": 675
+      },
+      {
+        "name": "曾子涵",
+        "gender": "女",
+        "schoolNo": "20240132",
+        "createdAt": 1794238293469,
+        "id": 676
+      },
+      {
+        "name": "肖子涵",
+        "gender": "男",
+        "schoolNo": "20240133",
+        "createdAt": 1794238293469,
+        "id": 677
+      },
+      {
+        "name": "田子涵",
+        "gender": "女",
+        "schoolNo": "20240134",
+        "createdAt": 1794238293469,
+        "id": 678
+      },
+      {
+        "name": "董子涵",
+        "gender": "男",
+        "schoolNo": "20240135",
+        "createdAt": 1794238293469,
+        "id": 679
+      },
+      {
+        "name": "袁子涵",
+        "gender": "女",
+        "schoolNo": "20260136",
+        "createdAt": 1794238293477,
+        "id": 680
+      },
+      {
+        "name": "潘子涵",
+        "gender": "男",
+        "schoolNo": "20260137",
+        "createdAt": 1794238293477,
+        "id": 681
+      },
+      {
+        "name": "于子涵",
+        "gender": "女",
+        "schoolNo": "20260138",
+        "createdAt": 1794238293477,
+        "id": 682
+      },
+      {
+        "name": "蒋子涵",
+        "gender": "男",
+        "schoolNo": "20260139",
+        "createdAt": 1794238293477,
+        "id": 683
+      },
+      {
+        "name": "蔡子涵",
+        "gender": "女",
+        "schoolNo": "20260140",
+        "createdAt": 1794238293477,
+        "id": 684
+      },
+      {
+        "name": "余子涵",
+        "gender": "男",
+        "schoolNo": "20260141",
+        "createdAt": 1794238293477,
+        "id": 685
+      },
+      {
+        "name": "杜子涵",
+        "gender": "女",
+        "schoolNo": "20260142",
+        "createdAt": 1794238293477,
+        "id": 686
+      },
+      {
+        "name": "叶子涵",
+        "gender": "男",
+        "schoolNo": "20260143",
+        "createdAt": 1794238293477,
+        "id": 687
+      },
+      {
+        "name": "程子涵",
+        "gender": "女",
+        "schoolNo": "20260144",
+        "createdAt": 1794238293477,
+        "id": 688
+      },
+      {
+        "name": "苏子涵",
+        "gender": "男",
+        "schoolNo": "20260145",
+        "createdAt": 1794238293477,
+        "id": 689
+      },
+      {
+        "name": "魏子涵",
+        "gender": "女",
+        "schoolNo": "20260146",
+        "createdAt": 1794238293477,
+        "id": 690
+      },
+      {
+        "name": "吕子涵",
+        "gender": "男",
+        "schoolNo": "20260147",
+        "createdAt": 1794238293477,
+        "id": 691
+      },
+      {
+        "name": "丁子涵",
+        "gender": "女",
+        "schoolNo": "20260148",
+        "createdAt": 1794238293477,
+        "id": 692
+      },
+      {
+        "name": "任子涵",
+        "gender": "男",
+        "schoolNo": "20260149",
+        "createdAt": 1794238293477,
+        "id": 693
+      },
+      {
+        "name": "沈子涵",
+        "gender": "女",
+        "schoolNo": "20260150",
+        "createdAt": 1794238293477,
+        "id": 694
+      },
+      {
+        "name": "姚子涵",
+        "gender": "男",
+        "schoolNo": "20260151",
+        "createdAt": 1794238293477,
+        "id": 695
+      },
+      {
+        "name": "卢子涵",
+        "gender": "女",
+        "schoolNo": "20260152",
+        "createdAt": 1794238293477,
+        "id": 696
+      },
+      {
+        "name": "姜子涵",
+        "gender": "男",
+        "schoolNo": "20260153",
+        "createdAt": 1794238293477,
+        "id": 697
+      },
+      {
+        "name": "崔子涵",
+        "gender": "女",
+        "schoolNo": "20260154",
+        "createdAt": 1794238293477,
+        "id": 698
+      },
+      {
+        "name": "钟子涵",
+        "gender": "男",
+        "schoolNo": "20260155",
+        "createdAt": 1794238293477,
+        "id": 699
+      },
+      {
+        "name": "谭子涵",
+        "gender": "女",
+        "schoolNo": "20260156",
+        "createdAt": 1794238293477,
+        "id": 700
+      },
+      {
+        "name": "陆子涵",
+        "gender": "男",
+        "schoolNo": "20260157",
+        "createdAt": 1794238293477,
+        "id": 701
+      },
+      {
+        "name": "汪子涵",
+        "gender": "女",
+        "schoolNo": "20260158",
+        "createdAt": 1794238293477,
+        "id": 702
+      },
+      {
+        "name": "范子涵",
+        "gender": "男",
+        "schoolNo": "20260159",
+        "createdAt": 1794238293477,
+        "id": 703
+      },
+      {
+        "name": "金子涵",
+        "gender": "女",
+        "schoolNo": "20260160",
+        "createdAt": 1794238293477,
+        "id": 704
+      },
+      {
+        "name": "石子涵",
+        "gender": "男",
+        "schoolNo": "20260161",
+        "createdAt": 1794238293477,
+        "id": 705
+      },
+      {
+        "name": "廖子涵",
+        "gender": "女",
+        "schoolNo": "20260162",
+        "createdAt": 1794238293477,
+        "id": 706
+      },
+      {
+        "name": "贾子涵",
+        "gender": "男",
+        "schoolNo": "20260163",
+        "createdAt": 1794238293477,
+        "id": 707
+      },
+      {
+        "name": "夏子涵",
+        "gender": "女",
+        "schoolNo": "20260164",
+        "createdAt": 1794238293477,
+        "id": 708
+      },
+      {
+        "name": "韦子涵",
+        "gender": "男",
+        "schoolNo": "20260165",
+        "createdAt": 1794238293477,
+        "id": 709
+      },
+      {
+        "name": "付子涵",
+        "gender": "女",
+        "schoolNo": "20260166",
+        "createdAt": 1794238293477,
+        "id": 710
+      },
+      {
+        "name": "方子涵",
+        "gender": "男",
+        "schoolNo": "20260167",
+        "createdAt": 1794238293477,
+        "id": 711
+      },
+      {
+        "name": "白子涵",
+        "gender": "女",
+        "schoolNo": "20260168",
+        "createdAt": 1794238293477,
+        "id": 712
+      },
+      {
+        "name": "邹子涵",
+        "gender": "男",
+        "schoolNo": "20260169",
+        "createdAt": 1794238293477,
+        "id": 713
+      },
+      {
+        "name": "孟子涵",
+        "gender": "女",
+        "schoolNo": "20260170",
+        "createdAt": 1794238293477,
+        "id": 714
+      },
+      {
+        "name": "熊子涵",
+        "gender": "男",
+        "schoolNo": "20260171",
+        "createdAt": 1794238293477,
+        "id": 715
+      },
+      {
+        "name": "秦子涵",
+        "gender": "女",
+        "schoolNo": "20260172",
+        "createdAt": 1794238293477,
+        "id": 716
+      },
+      {
+        "name": "邱子涵",
+        "gender": "男",
+        "schoolNo": "20260173",
+        "createdAt": 1794238293477,
+        "id": 717
+      },
+      {
+        "name": "江子涵",
+        "gender": "女",
+        "schoolNo": "20260174",
+        "createdAt": 1794238293477,
+        "id": 718
+      },
+      {
+        "name": "尹子涵",
+        "gender": "男",
+        "schoolNo": "20260175",
+        "createdAt": 1794238293477,
+        "id": 719
+      },
+      {
+        "name": "薛子涵",
+        "gender": "女",
+        "schoolNo": "20260176",
+        "createdAt": 1794238293477,
+        "id": 720
+      },
+      {
+        "name": "闫子涵",
+        "gender": "男",
+        "schoolNo": "20260177",
+        "createdAt": 1794238293477,
+        "id": 721
+      },
+      {
+        "name": "段子涵",
+        "gender": "女",
+        "schoolNo": "20260178",
+        "createdAt": 1794238293477,
+        "id": 722
+      },
+      {
+        "name": "雷子涵",
+        "gender": "男",
+        "schoolNo": "20260179",
+        "createdAt": 1794238293477,
+        "id": 723
+      },
+      {
+        "name": "侯子涵",
+        "gender": "女",
+        "schoolNo": "20260180",
+        "createdAt": 1794238293477,
+        "id": 724
+      }
+    ],
+    "enrollments": [
+      {
+        "studentId": 545,
+        "classId": 21,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 819
+      },
+      {
+        "studentId": 546,
+        "classId": 21,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 820
+      },
+      {
+        "studentId": 547,
+        "classId": 21,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 821
+      },
+      {
+        "studentId": 548,
+        "classId": 21,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 822
+      },
+      {
+        "studentId": 549,
+        "classId": 21,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 823
+      },
+      {
+        "studentId": 550,
+        "classId": 21,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 824
+      },
+      {
+        "studentId": 551,
+        "classId": 21,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 825
+      },
+      {
+        "studentId": 552,
+        "classId": 21,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 826
+      },
+      {
+        "studentId": 553,
+        "classId": 21,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 827
+      },
+      {
+        "studentId": 554,
+        "classId": 21,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 828
+      },
+      {
+        "studentId": 555,
+        "classId": 21,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 829
+      },
+      {
+        "studentId": 556,
+        "classId": 21,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 830
+      },
+      {
+        "studentId": 557,
+        "classId": 21,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 831
+      },
+      {
+        "studentId": 558,
+        "classId": 21,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 832
+      },
+      {
+        "studentId": 559,
+        "classId": 21,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 833
+      },
+      {
+        "studentId": 560,
+        "classId": 21,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 834
+      },
+      {
+        "studentId": 561,
+        "classId": 21,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 835
+      },
+      {
+        "studentId": 562,
+        "classId": 21,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 836
+      },
+      {
+        "studentId": 563,
+        "classId": 21,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 837
+      },
+      {
+        "studentId": 564,
+        "classId": 21,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 838
+      },
+      {
+        "studentId": 565,
+        "classId": 21,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 839
+      },
+      {
+        "studentId": 566,
+        "classId": 21,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 840
+      },
+      {
+        "studentId": 567,
+        "classId": 21,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 841
+      },
+      {
+        "studentId": 568,
+        "classId": 21,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 842
+      },
+      {
+        "studentId": 569,
+        "classId": 21,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 843
+      },
+      {
+        "studentId": 570,
+        "classId": 21,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 844
+      },
+      {
+        "studentId": 571,
+        "classId": 21,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 845
+      },
+      {
+        "studentId": 572,
+        "classId": 21,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 846
+      },
+      {
+        "studentId": 573,
+        "classId": 21,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 847
+      },
+      {
+        "studentId": 574,
+        "classId": 21,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 848
+      },
+      {
+        "studentId": 575,
+        "classId": 21,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 849
+      },
+      {
+        "studentId": 576,
+        "classId": 21,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 850
+      },
+      {
+        "studentId": 577,
+        "classId": 21,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 851
+      },
+      {
+        "studentId": 578,
+        "classId": 21,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 852
+      },
+      {
+        "studentId": 579,
+        "classId": 21,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 853
+      },
+      {
+        "studentId": 580,
+        "classId": 21,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 854
+      },
+      {
+        "studentId": 581,
+        "classId": 21,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 855
+      },
+      {
+        "studentId": 582,
+        "classId": 21,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 856
+      },
+      {
+        "studentId": 583,
+        "classId": 21,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 857
+      },
+      {
+        "studentId": 584,
+        "classId": 21,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 858
+      },
+      {
+        "studentId": 585,
+        "classId": 21,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 859
+      },
+      {
+        "studentId": 586,
+        "classId": 21,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 860
+      },
+      {
+        "studentId": 587,
+        "classId": 21,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 861
+      },
+      {
+        "studentId": 588,
+        "classId": 21,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 862
+      },
+      {
+        "studentId": 589,
+        "classId": 21,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 863
+      },
+      {
+        "studentId": 590,
+        "classId": 22,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 864
+      },
+      {
+        "studentId": 591,
+        "classId": 22,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 865
+      },
+      {
+        "studentId": 592,
+        "classId": 22,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 866
+      },
+      {
+        "studentId": 593,
+        "classId": 22,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 867
+      },
+      {
+        "studentId": 594,
+        "classId": 22,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 868
+      },
+      {
+        "studentId": 595,
+        "classId": 22,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 869
+      },
+      {
+        "studentId": 596,
+        "classId": 22,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 870
+      },
+      {
+        "studentId": 597,
+        "classId": 22,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 871
+      },
+      {
+        "studentId": 598,
+        "classId": 22,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 872
+      },
+      {
+        "studentId": 599,
+        "classId": 22,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 873
+      },
+      {
+        "studentId": 600,
+        "classId": 22,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 874
+      },
+      {
+        "studentId": 601,
+        "classId": 22,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 875
+      },
+      {
+        "studentId": 602,
+        "classId": 22,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 876
+      },
+      {
+        "studentId": 603,
+        "classId": 22,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 877
+      },
+      {
+        "studentId": 604,
+        "classId": 22,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 878
+      },
+      {
+        "studentId": 605,
+        "classId": 22,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 879
+      },
+      {
+        "studentId": 606,
+        "classId": 22,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 880
+      },
+      {
+        "studentId": 607,
+        "classId": 22,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 881
+      },
+      {
+        "studentId": 608,
+        "classId": 22,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 882
+      },
+      {
+        "studentId": 609,
+        "classId": 22,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 883
+      },
+      {
+        "studentId": 610,
+        "classId": 22,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 884
+      },
+      {
+        "studentId": 611,
+        "classId": 22,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 885
+      },
+      {
+        "studentId": 612,
+        "classId": 22,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 886
+      },
+      {
+        "studentId": 613,
+        "classId": 22,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 887
+      },
+      {
+        "studentId": 614,
+        "classId": 22,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 888
+      },
+      {
+        "studentId": 615,
+        "classId": 22,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 889
+      },
+      {
+        "studentId": 616,
+        "classId": 22,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 890
+      },
+      {
+        "studentId": 617,
+        "classId": 22,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 891
+      },
+      {
+        "studentId": 618,
+        "classId": 22,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 892
+      },
+      {
+        "studentId": 619,
+        "classId": 22,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 893
+      },
+      {
+        "studentId": 620,
+        "classId": 22,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 894
+      },
+      {
+        "studentId": 621,
+        "classId": 22,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 895
+      },
+      {
+        "studentId": 622,
+        "classId": 22,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 896
+      },
+      {
+        "studentId": 623,
+        "classId": 22,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 897
+      },
+      {
+        "studentId": 624,
+        "classId": 22,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 898
+      },
+      {
+        "studentId": 625,
+        "classId": 22,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 899
+      },
+      {
+        "studentId": 626,
+        "classId": 22,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 900
+      },
+      {
+        "studentId": 627,
+        "classId": 22,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 901
+      },
+      {
+        "studentId": 628,
+        "classId": 22,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 902
+      },
+      {
+        "studentId": 629,
+        "classId": 22,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 903
+      },
+      {
+        "studentId": 630,
+        "classId": 22,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 904
+      },
+      {
+        "studentId": 631,
+        "classId": 22,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 905
+      },
+      {
+        "studentId": 632,
+        "classId": 22,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 906
+      },
+      {
+        "studentId": 633,
+        "classId": 22,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 907
+      },
+      {
+        "studentId": 634,
+        "classId": 22,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 908
+      },
+      {
+        "studentId": 635,
+        "classId": 23,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 909
+      },
+      {
+        "studentId": 636,
+        "classId": 23,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 910
+      },
+      {
+        "studentId": 637,
+        "classId": 23,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 911
+      },
+      {
+        "studentId": 638,
+        "classId": 23,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 912
+      },
+      {
+        "studentId": 639,
+        "classId": 23,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 913
+      },
+      {
+        "studentId": 640,
+        "classId": 23,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 914
+      },
+      {
+        "studentId": 641,
+        "classId": 23,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 915
+      },
+      {
+        "studentId": 642,
+        "classId": 23,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 916
+      },
+      {
+        "studentId": 643,
+        "classId": 23,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 917
+      },
+      {
+        "studentId": 644,
+        "classId": 23,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 918
+      },
+      {
+        "studentId": 645,
+        "classId": 23,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 919
+      },
+      {
+        "studentId": 646,
+        "classId": 23,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 920
+      },
+      {
+        "studentId": 647,
+        "classId": 23,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 921
+      },
+      {
+        "studentId": 648,
+        "classId": 23,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 922
+      },
+      {
+        "studentId": 649,
+        "classId": 23,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 923
+      },
+      {
+        "studentId": 650,
+        "classId": 23,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 924
+      },
+      {
+        "studentId": 651,
+        "classId": 23,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 925
+      },
+      {
+        "studentId": 652,
+        "classId": 23,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 926
+      },
+      {
+        "studentId": 653,
+        "classId": 23,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 927
+      },
+      {
+        "studentId": 654,
+        "classId": 23,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 928
+      },
+      {
+        "studentId": 655,
+        "classId": 23,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 929
+      },
+      {
+        "studentId": 656,
+        "classId": 23,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 930
+      },
+      {
+        "studentId": 657,
+        "classId": 23,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 931
+      },
+      {
+        "studentId": 658,
+        "classId": 23,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 932
+      },
+      {
+        "studentId": 659,
+        "classId": 23,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 933
+      },
+      {
+        "studentId": 660,
+        "classId": 23,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 934
+      },
+      {
+        "studentId": 661,
+        "classId": 23,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 935
+      },
+      {
+        "studentId": 662,
+        "classId": 23,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 936
+      },
+      {
+        "studentId": 663,
+        "classId": 23,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 937
+      },
+      {
+        "studentId": 664,
+        "classId": 23,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 938
+      },
+      {
+        "studentId": 665,
+        "classId": 23,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 939
+      },
+      {
+        "studentId": 666,
+        "classId": 23,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 940
+      },
+      {
+        "studentId": 667,
+        "classId": 23,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 941
+      },
+      {
+        "studentId": 668,
+        "classId": 23,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 942
+      },
+      {
+        "studentId": 669,
+        "classId": 23,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 943
+      },
+      {
+        "studentId": 670,
+        "classId": 23,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 944
+      },
+      {
+        "studentId": 671,
+        "classId": 23,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 945
+      },
+      {
+        "studentId": 672,
+        "classId": 23,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 946
+      },
+      {
+        "studentId": 673,
+        "classId": 23,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 947
+      },
+      {
+        "studentId": 674,
+        "classId": 23,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 948
+      },
+      {
+        "studentId": 675,
+        "classId": 23,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 949
+      },
+      {
+        "studentId": 676,
+        "classId": 23,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 950
+      },
+      {
+        "studentId": 677,
+        "classId": 23,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 951
+      },
+      {
+        "studentId": 678,
+        "classId": 23,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 952
+      },
+      {
+        "studentId": 679,
+        "classId": 23,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 953
+      },
+      {
+        "studentId": 680,
+        "classId": 24,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 954
+      },
+      {
+        "studentId": 681,
+        "classId": 24,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 955
+      },
+      {
+        "studentId": 682,
+        "classId": 24,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 956
+      },
+      {
+        "studentId": 683,
+        "classId": 24,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 957
+      },
+      {
+        "studentId": 684,
+        "classId": 24,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 958
+      },
+      {
+        "studentId": 685,
+        "classId": 24,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 959
+      },
+      {
+        "studentId": 686,
+        "classId": 24,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 960
+      },
+      {
+        "studentId": 687,
+        "classId": 24,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 961
+      },
+      {
+        "studentId": 688,
+        "classId": 24,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 962
+      },
+      {
+        "studentId": 689,
+        "classId": 24,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 963
+      },
+      {
+        "studentId": 690,
+        "classId": 24,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 964
+      },
+      {
+        "studentId": 691,
+        "classId": 24,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 965
+      },
+      {
+        "studentId": 692,
+        "classId": 24,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 966
+      },
+      {
+        "studentId": 693,
+        "classId": 24,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 967
+      },
+      {
+        "studentId": 694,
+        "classId": 24,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 968
+      },
+      {
+        "studentId": 695,
+        "classId": 24,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 969
+      },
+      {
+        "studentId": 696,
+        "classId": 24,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 970
+      },
+      {
+        "studentId": 697,
+        "classId": 24,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 971
+      },
+      {
+        "studentId": 698,
+        "classId": 24,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 972
+      },
+      {
+        "studentId": 699,
+        "classId": 24,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 973
+      },
+      {
+        "studentId": 700,
+        "classId": 24,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 974
+      },
+      {
+        "studentId": 701,
+        "classId": 24,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 975
+      },
+      {
+        "studentId": 702,
+        "classId": 24,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 976
+      },
+      {
+        "studentId": 703,
+        "classId": 24,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 977
+      },
+      {
+        "studentId": 704,
+        "classId": 24,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 978
+      },
+      {
+        "studentId": 705,
+        "classId": 24,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 979
+      },
+      {
+        "studentId": 706,
+        "classId": 24,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 980
+      },
+      {
+        "studentId": 707,
+        "classId": 24,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 981
+      },
+      {
+        "studentId": 708,
+        "classId": 24,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 982
+      },
+      {
+        "studentId": 709,
+        "classId": 24,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 983
+      },
+      {
+        "studentId": 710,
+        "classId": 24,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 984
+      },
+      {
+        "studentId": 711,
+        "classId": 24,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 985
+      },
+      {
+        "studentId": 712,
+        "classId": 24,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 986
+      },
+      {
+        "studentId": 713,
+        "classId": 24,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 987
+      },
+      {
+        "studentId": 714,
+        "classId": 24,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 988
+      },
+      {
+        "studentId": 715,
+        "classId": 24,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 989
+      },
+      {
+        "studentId": 716,
+        "classId": 24,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 990
+      },
+      {
+        "studentId": 717,
+        "classId": 24,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 991
+      },
+      {
+        "studentId": 718,
+        "classId": 24,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 992
+      },
+      {
+        "studentId": 719,
+        "classId": 24,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 993
+      },
+      {
+        "studentId": 720,
+        "classId": 24,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 994
+      },
+      {
+        "studentId": 721,
+        "classId": 24,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 995
+      },
+      {
+        "studentId": 722,
+        "classId": 24,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 996
+      },
+      {
+        "studentId": 723,
+        "classId": 24,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 997
+      },
+      {
+        "studentId": 724,
+        "classId": 24,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-09-01",
+        "id": 998
+      },
+      {
+        "studentId": 545,
+        "classId": 25,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 999
+      },
+      {
+        "studentId": 546,
+        "classId": 25,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1000
+      },
+      {
+        "studentId": 547,
+        "classId": 25,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1001
+      },
+      {
+        "studentId": 548,
+        "classId": 25,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1002
+      },
+      {
+        "studentId": 549,
+        "classId": 25,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1003
+      },
+      {
+        "studentId": 550,
+        "classId": 25,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1004
+      },
+      {
+        "studentId": 551,
+        "classId": 25,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1005
+      },
+      {
+        "studentId": 552,
+        "classId": 25,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1006
+      },
+      {
+        "studentId": 553,
+        "classId": 25,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1007
+      },
+      {
+        "studentId": 554,
+        "classId": 25,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1008
+      },
+      {
+        "studentId": 555,
+        "classId": 25,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1009
+      },
+      {
+        "studentId": 556,
+        "classId": 25,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1010
+      },
+      {
+        "studentId": 557,
+        "classId": 25,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1011
+      },
+      {
+        "studentId": 558,
+        "classId": 25,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1012
+      },
+      {
+        "studentId": 559,
+        "classId": 25,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1013
+      },
+      {
+        "studentId": 560,
+        "classId": 25,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1014
+      },
+      {
+        "studentId": 561,
+        "classId": 25,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1015
+      },
+      {
+        "studentId": 562,
+        "classId": 25,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1016
+      },
+      {
+        "studentId": 563,
+        "classId": 25,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1017
+      },
+      {
+        "studentId": 564,
+        "classId": 25,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1018
+      },
+      {
+        "studentId": 565,
+        "classId": 25,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1019
+      },
+      {
+        "studentId": 566,
+        "classId": 25,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1020
+      },
+      {
+        "studentId": 567,
+        "classId": 25,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1021
+      },
+      {
+        "studentId": 568,
+        "classId": 25,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1022
+      },
+      {
+        "studentId": 569,
+        "classId": 25,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1023
+      },
+      {
+        "studentId": 570,
+        "classId": 25,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1024
+      },
+      {
+        "studentId": 571,
+        "classId": 25,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1025
+      },
+      {
+        "studentId": 572,
+        "classId": 25,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1026
+      },
+      {
+        "studentId": 573,
+        "classId": 25,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1027
+      },
+      {
+        "studentId": 574,
+        "classId": 25,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1028
+      },
+      {
+        "studentId": 575,
+        "classId": 25,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1029
+      },
+      {
+        "studentId": 576,
+        "classId": 25,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1030
+      },
+      {
+        "studentId": 577,
+        "classId": 25,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1031
+      },
+      {
+        "studentId": 578,
+        "classId": 25,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1032
+      },
+      {
+        "studentId": 579,
+        "classId": 25,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1033
+      },
+      {
+        "studentId": 580,
+        "classId": 25,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1034
+      },
+      {
+        "studentId": 581,
+        "classId": 25,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1035
+      },
+      {
+        "studentId": 582,
+        "classId": 25,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1036
+      },
+      {
+        "studentId": 583,
+        "classId": 25,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1037
+      },
+      {
+        "studentId": 584,
+        "classId": 25,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1038
+      },
+      {
+        "studentId": 585,
+        "classId": 25,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1039
+      },
+      {
+        "studentId": 586,
+        "classId": 25,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1040
+      },
+      {
+        "studentId": 587,
+        "classId": 25,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1041
+      },
+      {
+        "studentId": 588,
+        "classId": 25,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1042
+      },
+      {
+        "studentId": 589,
+        "classId": 25,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1043
+      },
+      {
+        "studentId": 590,
+        "classId": 26,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1044
+      },
+      {
+        "studentId": 591,
+        "classId": 26,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1045
+      },
+      {
+        "studentId": 592,
+        "classId": 26,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1046
+      },
+      {
+        "studentId": 593,
+        "classId": 26,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1047
+      },
+      {
+        "studentId": 594,
+        "classId": 26,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1048
+      },
+      {
+        "studentId": 595,
+        "classId": 26,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1049
+      },
+      {
+        "studentId": 596,
+        "classId": 26,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1050
+      },
+      {
+        "studentId": 597,
+        "classId": 26,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1051
+      },
+      {
+        "studentId": 598,
+        "classId": 26,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1052
+      },
+      {
+        "studentId": 599,
+        "classId": 26,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1053
+      },
+      {
+        "studentId": 600,
+        "classId": 26,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1054
+      },
+      {
+        "studentId": 601,
+        "classId": 26,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1055
+      },
+      {
+        "studentId": 602,
+        "classId": 26,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1056
+      },
+      {
+        "studentId": 603,
+        "classId": 26,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1057
+      },
+      {
+        "studentId": 604,
+        "classId": 26,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1058
+      },
+      {
+        "studentId": 605,
+        "classId": 26,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1059
+      },
+      {
+        "studentId": 606,
+        "classId": 26,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1060
+      },
+      {
+        "studentId": 607,
+        "classId": 26,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1061
+      },
+      {
+        "studentId": 608,
+        "classId": 26,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1062
+      },
+      {
+        "studentId": 609,
+        "classId": 26,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1063
+      },
+      {
+        "studentId": 610,
+        "classId": 26,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1064
+      },
+      {
+        "studentId": 611,
+        "classId": 26,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1065
+      },
+      {
+        "studentId": 612,
+        "classId": 26,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1066
+      },
+      {
+        "studentId": 613,
+        "classId": 26,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1067
+      },
+      {
+        "studentId": 614,
+        "classId": 26,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1068
+      },
+      {
+        "studentId": 615,
+        "classId": 26,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1069
+      },
+      {
+        "studentId": 616,
+        "classId": 26,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1070
+      },
+      {
+        "studentId": 617,
+        "classId": 26,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1071
+      },
+      {
+        "studentId": 618,
+        "classId": 26,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1072
+      },
+      {
+        "studentId": 619,
+        "classId": 26,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1073
+      },
+      {
+        "studentId": 620,
+        "classId": 26,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1074
+      },
+      {
+        "studentId": 621,
+        "classId": 26,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1075
+      },
+      {
+        "studentId": 622,
+        "classId": 26,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1076
+      },
+      {
+        "studentId": 623,
+        "classId": 26,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1077
+      },
+      {
+        "studentId": 624,
+        "classId": 26,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1078
+      },
+      {
+        "studentId": 625,
+        "classId": 26,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1079
+      },
+      {
+        "studentId": 626,
+        "classId": 26,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1080
+      },
+      {
+        "studentId": 627,
+        "classId": 26,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1081
+      },
+      {
+        "studentId": 628,
+        "classId": 26,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1082
+      },
+      {
+        "studentId": 629,
+        "classId": 26,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1083
+      },
+      {
+        "studentId": 630,
+        "classId": 26,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1084
+      },
+      {
+        "studentId": 631,
+        "classId": 26,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1085
+      },
+      {
+        "studentId": 632,
+        "classId": 26,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1086
+      },
+      {
+        "studentId": 633,
+        "classId": 26,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1087
+      },
+      {
+        "studentId": 634,
+        "classId": 26,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1088
+      },
+      {
+        "studentId": 680,
+        "classId": 27,
+        "classNo": 1,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1089
+      },
+      {
+        "studentId": 681,
+        "classId": 27,
+        "classNo": 2,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1090
+      },
+      {
+        "studentId": 682,
+        "classId": 27,
+        "classNo": 3,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1091
+      },
+      {
+        "studentId": 683,
+        "classId": 27,
+        "classNo": 4,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1092
+      },
+      {
+        "studentId": 684,
+        "classId": 27,
+        "classNo": 5,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1093
+      },
+      {
+        "studentId": 685,
+        "classId": 27,
+        "classNo": 6,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1094
+      },
+      {
+        "studentId": 686,
+        "classId": 27,
+        "classNo": 7,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1095
+      },
+      {
+        "studentId": 687,
+        "classId": 27,
+        "classNo": 8,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1096
+      },
+      {
+        "studentId": 688,
+        "classId": 27,
+        "classNo": 9,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1097
+      },
+      {
+        "studentId": 689,
+        "classId": 27,
+        "classNo": 10,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1098
+      },
+      {
+        "studentId": 690,
+        "classId": 27,
+        "classNo": 11,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1099
+      },
+      {
+        "studentId": 691,
+        "classId": 27,
+        "classNo": 12,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1100
+      },
+      {
+        "studentId": 692,
+        "classId": 27,
+        "classNo": 13,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1101
+      },
+      {
+        "studentId": 693,
+        "classId": 27,
+        "classNo": 14,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1102
+      },
+      {
+        "studentId": 694,
+        "classId": 27,
+        "classNo": 15,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1103
+      },
+      {
+        "studentId": 695,
+        "classId": 27,
+        "classNo": 16,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1104
+      },
+      {
+        "studentId": 696,
+        "classId": 27,
+        "classNo": 17,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1105
+      },
+      {
+        "studentId": 697,
+        "classId": 27,
+        "classNo": 18,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1106
+      },
+      {
+        "studentId": 698,
+        "classId": 27,
+        "classNo": 19,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1107
+      },
+      {
+        "studentId": 699,
+        "classId": 27,
+        "classNo": 20,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1108
+      },
+      {
+        "studentId": 700,
+        "classId": 27,
+        "classNo": 21,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1109
+      },
+      {
+        "studentId": 701,
+        "classId": 27,
+        "classNo": 22,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1110
+      },
+      {
+        "studentId": 702,
+        "classId": 27,
+        "classNo": 23,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1111
+      },
+      {
+        "studentId": 703,
+        "classId": 27,
+        "classNo": 24,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1112
+      },
+      {
+        "studentId": 704,
+        "classId": 27,
+        "classNo": 25,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1113
+      },
+      {
+        "studentId": 705,
+        "classId": 27,
+        "classNo": 26,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1114
+      },
+      {
+        "studentId": 706,
+        "classId": 27,
+        "classNo": 27,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1115
+      },
+      {
+        "studentId": 707,
+        "classId": 27,
+        "classNo": 28,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1116
+      },
+      {
+        "studentId": 708,
+        "classId": 27,
+        "classNo": 29,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1117
+      },
+      {
+        "studentId": 709,
+        "classId": 27,
+        "classNo": 30,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1118
+      },
+      {
+        "studentId": 710,
+        "classId": 27,
+        "classNo": 31,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1119
+      },
+      {
+        "studentId": 711,
+        "classId": 27,
+        "classNo": 32,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1120
+      },
+      {
+        "studentId": 712,
+        "classId": 27,
+        "classNo": 33,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1121
+      },
+      {
+        "studentId": 713,
+        "classId": 27,
+        "classNo": 34,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1122
+      },
+      {
+        "studentId": 714,
+        "classId": 27,
+        "classNo": 35,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1123
+      },
+      {
+        "studentId": 715,
+        "classId": 27,
+        "classNo": 36,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1124
+      },
+      {
+        "studentId": 716,
+        "classId": 27,
+        "classNo": 37,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1125
+      },
+      {
+        "studentId": 717,
+        "classId": 27,
+        "classNo": 38,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1126
+      },
+      {
+        "studentId": 718,
+        "classId": 27,
+        "classNo": 39,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1127
+      },
+      {
+        "studentId": 719,
+        "classId": 27,
+        "classNo": 40,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1128
+      },
+      {
+        "studentId": 720,
+        "classId": 27,
+        "classNo": 41,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1129
+      },
+      {
+        "studentId": 721,
+        "classId": 27,
+        "classNo": 42,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1130
+      },
+      {
+        "studentId": 722,
+        "classId": 27,
+        "classNo": 43,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1131
+      },
+      {
+        "studentId": 723,
+        "classId": 27,
+        "classNo": 44,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1132
+      },
+      {
+        "studentId": 724,
+        "classId": 27,
+        "classNo": 45,
+        "status": "在读",
+        "joinedAt": "2026-11-09",
+        "id": 1133
+      }
+    ],
+    "units": [],
+    "lessons": [],
+    "plans": [],
+    "attendance": [],
+    "observations": [],
+    "fitnessStandards": [],
+    "fitnessTests": [],
+    "meets": [],
+    "meetEvents": [],
+    "entries": [],
+    "results": [],
+    "teams": [],
+    "athletes": [],
+    "trainingPlans": [],
+    "trainingLogs": []
+  }
+}

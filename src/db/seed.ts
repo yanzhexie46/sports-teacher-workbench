@@ -1,0 +1,99 @@
+import { db } from './db';
+import { createYear } from './repos';
+import type { Grade, Student } from './types';
+import { GRADES, schoolYearName } from '../lib/format';
+
+const SURNAMES = '王李张刘陈杨赵黄周吴徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤'.split(
+  '',
+);
+
+const GIVEN = '一诺 子涵 浩然 欣怡 雨桐 梓涵 宇航 思远 佳怡 俊杰 明轩 诗涵 天佑 若曦 子轩 嘉怡 博文 雅静 晨阳 梦琪 泽宇 语嫣 皓轩 紫涵 瑞霖 依诺 星辰 书瑶 铭泽 静怡 睿哲 可欣 文博 心怡 一鸣 诗琪 弘毅 雨萱 承宇 悦然 思彤 昊磊 梦洁 子墨 佳琪 天宇 语昕 昱辰 思妍 一凡 若雪 梓萱 宇轩 雨琪 俊熙 欣然 泽楷 雨萌 子琪 亦凡 雅琪 明哲 佳颖 俊宇 诗蕊 文轩 丽娜 志远 晓彤 建华 婷婷 宏伟 佳慧 鹏飞 雪梅 建国 秀英'.split(
+  ' ',
+);
+
+/** 确定性生成不重复的中文姓名，示例数据每次一致 */
+function buildNames(total: number): string[] {
+  const used = new Set<string>();
+  const out: string[] = [];
+  let k = 0;
+  while (out.length < total && k < 200000) {
+    const surname = SURNAMES[k % SURNAMES.length];
+    const given = GIVEN[Math.floor(k / SURNAMES.length) % GIVEN.length];
+    const name = surname + given;
+    if (!used.has(name)) {
+      used.add(name);
+      out.push(name);
+    }
+    k += 1;
+  }
+  return out;
+}
+
+export interface SeedOptions {
+  classCount?: number;
+  size?: number;
+}
+
+/**
+ * 生成示例数据：默认 4 个班 × 45 人 = 180 人，分布在三个年级。
+ * 要求库中还没有学年数据，避免和真实数据混在一起。
+ */
+export async function generateDemoData({ classCount = 4, size = 45 }: SeedOptions = {}) {
+  if ((await db.years.count()) > 0) {
+    throw new Error('已有学年数据，请先清空或使用新的数据库');
+  }
+
+  const startYear = new Date().getFullYear();
+  const yearName = schoolYearName(startYear);
+  const yearId = await createYear(yearName, startYear);
+
+  const total = classCount * size;
+  const names = buildNames(total);
+  const perGradeCount: Record<number, number> = { 7: 0, 8: 0, 9: 0 };
+  let seq = 0;
+  let studentCount = 0;
+
+  for (let i = 0; i < classCount; i += 1) {
+    const grade = GRADES[i % GRADES.length] as Grade;
+    perGradeCount[grade] += 1;
+    const classId = await db.classes.add({
+      yearId,
+      grade,
+      name: `${perGradeCount[grade]}班`,
+      expectedSize: size,
+      createdAt: Date.now(),
+    });
+
+    const cohortYear = startYear - (grade - 7);
+    const students: Student[] = [];
+    const rows: Array<{ student: Student; classNo: number }> = [];
+    for (let j = 0; j < size; j += 1) {
+      const name = names[i * size + j];
+      const gender: Student['gender'] = (i * size + j) % 2 === 0 ? '男' : '女';
+      const student: Student = {
+        name,
+        gender,
+        schoolNo: `${cohortYear}${String(seq + 1).padStart(4, '0')}`,
+        createdAt: Date.now(),
+      };
+      seq += 1;
+      students.push(student);
+      rows.push({ student, classNo: j + 1 });
+    }
+
+    const ids = await db.students.bulkAdd(students, { allKeys: true });
+    await db.enrollments.bulkAdd(
+      ids.map((studentId, index) => ({
+        studentId,
+        classId,
+        classNo: rows[index].classNo,
+        status: '在读' as const,
+        joinedAt: `${startYear}-09-01`,
+      })),
+    );
+    studentCount += size;
+  }
+
+  return { yearId, classCount, studentCount };
+}
+

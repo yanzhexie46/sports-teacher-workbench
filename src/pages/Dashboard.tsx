@@ -1,0 +1,298 @@
+import { Link } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  HeartPulse,
+  Medal,
+  School,
+  Trophy,
+  UsersRound,
+} from 'lucide-react';
+import { db } from '../db/db';
+import { getCurrentSemester, getCurrentYear } from '../db/repos';
+import { Badge, Card, PageHeader } from '../components/ui';
+import { classLabel, todayISO } from '../lib/format';
+
+export default function Dashboard() {
+  const year = useLiveQuery(() => getCurrentYear(), []);
+  const semester = useLiveQuery(() => getCurrentSemester(), []);
+
+  // 今日课次 + 课后待补录的提醒（数据都在本机，本地算，不发请求）
+  const todo = useLiveQuery(async () => {
+    const today = todayISO();
+    const lessons = await db.lessons.toArray();
+    const todayList = lessons.filter((l) => l.date === today).sort((a, b) => a.period - b.period);
+    const classIds = [...new Set(todayList.map((l) => l.classId))];
+    const classes = await db.classes.bulkGet(classIds);
+    const clsMap = new Map(classes.filter(Boolean).map((c) => [c!.id!, c!]));
+    const labeled = todayList.map((l) => ({
+      id: l.id!,
+      label: clsMap.get(l.classId) ? classLabel(clsMap.get(l.classId)!) : '班级已删除',
+      period: l.period,
+      status: l.status,
+    }));
+
+    // 还没填固定课表的班级（排课按学校统一课表，不再逐节手排）
+    const currentYear = await db.years.filter((y) => y.isCurrent).first();
+    const yearClasses = currentYear ? await db.classes.where('yearId').equals(currentYear.id!).toArray() : [];
+    const semesterNow = await db.semesters.filter((s) => s.isCurrent).first();
+    const slots = semesterNow
+      ? await db.timetable.where('semesterId').equals(semesterNow.id!).toArray()
+      : [];
+    const withTimetable = new Set(slots.map((s) => s.classId));
+    const noTimetable = yearClasses.filter((c) => !withTimetable.has(c.id!));
+
+    const obsLessonIds = new Set((await db.observations.toArray()).map((o) => o.lessonId));
+    const pendingObs = lessons.filter((l) => l.status === '已上' && !obsLessonIds.has(l.id!)).length;
+
+    const [entryCount, resultCount] = await Promise.all([db.entries.count(), db.results.count()]);
+    return {
+      todayList: labeled,
+      pendingObs,
+      pendingEntries: Math.max(0, entryCount - resultCount),
+      noTimetableCount: noTimetable.length,
+      noTimetableNames: noTimetable.map((c) => classLabel(c)),
+      semesterLabel: semesterNow ? `${semesterNow.name}` : '',
+    };
+  }, []);
+  const stats = useLiveQuery(async () => {
+    const current = await getCurrentYear();
+    const [classes, students, plans, lessons, done, fitness, meets, teams, observations] = await Promise.all([
+      current ? db.classes.where('yearId').equals(current.id!).count() : 0,
+      db.students.count(),
+      db.plans.count(),
+      db.lessons.count(),
+      db.lessons.filter((l) => l.status === '已上').count(),
+      db.fitnessTests.count(),
+      db.meets.count(),
+      db.teams.count(),
+      db.observations.count(),
+    ]);
+    return { classes, students, plans, lessons, done, fitness, meets, teams, observations };
+  }, []);
+
+  const steps = [
+    {
+      done: Boolean(year),
+      title: '创建学年与学期',
+      desc: '先有学年，后面所有班级和进度都挂在它下面',
+      to: '/settings/years',
+      icon: CalendarDays,
+    },
+    {
+      done: (stats?.classes ?? 0) > 0,
+      title: '添加班级',
+      desc: '按年级建班，支持从上一学年复制结构',
+      to: '/settings/classes',
+      icon: School,
+    },
+    {
+      done: (stats?.students ?? 0) > 0,
+      title: '导入学生名册',
+      desc: '支持连续添加和整列粘贴 Excel',
+      to: '/settings/students',
+      icon: UsersRound,
+    },
+    {
+      done: (stats?.lessons ?? 0) > 0,
+      title: '排教学进度',
+      desc: '单元 → 课次 → 目标达成度，按班级各排一条线',
+      to: '/progress',
+      icon: ClipboardList,
+    },
+    {
+      done: (stats?.fitness ?? 0) > 0,
+      title: '录入体测成绩',
+      desc: '按项目整班录入，自动判等级并标出待关注学生',
+      to: '/fitness',
+      icon: HeartPulse,
+    },
+    {
+      done: (stats?.meets ?? 0) > 0,
+      title: '组织校运会',
+      desc: '项目设置 → 报名 → 成绩与团体积分',
+      to: '/meets',
+      icon: Trophy,
+    },
+    {
+      done: (stats?.teams ?? 0) > 0,
+      title: '建运动队',
+      desc: '带训计划、训练日志、运动员成绩档案',
+      to: '/teams',
+      icon: Medal,
+    },
+    {
+      done: (stats?.plans ?? 0) > 0,
+      title: '建立教案库',
+      desc: '阶段 2 开放：结构化教案与联网检索',
+      to: '/plans',
+      icon: BookOpen,
+    },
+  ];
+
+  const cards = [
+    { label: '班级', value: stats?.classes ?? 0, unit: '个', to: '/settings/classes' },
+    { label: '学生', value: stats?.students ?? 0, unit: '人', to: '/settings/students' },
+    { label: '课次', value: stats?.lessons ?? 0, unit: '节', to: '/progress' },
+    { label: '已完成课次', value: stats?.done ?? 0, unit: '节', to: '/progress' },
+    { label: '体测记录', value: stats?.fitness ?? 0, unit: '条', to: '/fitness' },
+    { label: '课堂表现', value: stats?.observations ?? 0, unit: '条', to: '/progress' },
+  ];
+
+  return (
+    <div>
+      <PageHeader
+        title="工作台"
+        description={
+          year
+            ? `${year.name} 学年 · ${semester?.name ?? '未设置学期'}`
+            : '还没有学年数据，从下面第一步开始'
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
+        {cards.map((c) => (
+          <Link
+            key={c.label}
+            to={c.to}
+            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:shadow"
+          >
+            <div className="text-sm text-slate-500">{c.label}</div>
+            <div className="mt-2 flex items-baseline gap-1">
+              <span className="text-2xl font-semibold text-slate-900">{c.value}</span>
+              <span className="text-xs text-slate-400">{c.unit}</span>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      <Card className="mt-6 p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-800">今日与待办</h2>
+          <span className="text-xs text-slate-400">{todayISO()}</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link
+            to="/progress"
+            className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+          >
+            <div className="text-xs text-slate-500">今天要上的课</div>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-semibold text-slate-900">{todo?.todayList.length ?? 0}</span>
+              <span className="text-xs text-slate-400">节</span>
+            </div>
+            <div className="mt-1 truncate text-xs text-slate-500">
+              {(todo?.todayList ?? []).length === 0
+                ? '今天没有排课，可在教学进度里排课次'
+                : (todo?.todayList ?? [])
+                    .slice(0, 2)
+                    .map((l) => `${l.label} 第${l.period}节`)
+                    .join('；') + ((todo?.todayList.length ?? 0) > 2 ? ' …' : '')}
+            </div>
+          </Link>
+          <Link
+            to="/progress"
+            className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+          >
+            <div className="text-xs text-slate-500">已上但没记课堂表现</div>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-semibold text-slate-900">{todo?.pendingObs ?? 0}</span>
+              <span className="text-xs text-slate-400">节</span>
+            </div>
+            <div className="mt-1 text-xs text-slate-500">
+              {(todo?.pendingObs ?? 0) === 0 ? '都补录完了' : '到「班级 → 课堂表现」按课次补录'}
+            </div>
+          </Link>
+          <Link
+            to="/meets"
+            className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+          >
+            <div className="text-xs text-slate-500">校运会已报名未录成绩</div>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-semibold text-slate-900">{todo?.pendingEntries ?? 0}</span>
+              <span className="text-xs text-slate-400">人</span>
+            </div>
+            <div className="mt-1 text-xs text-slate-500">
+              {(todo?.pendingEntries ?? 0) === 0 ? '成绩都录完了' : '到「校运会 → 成绩与积分」录入'}
+            </div>
+          </Link>
+          <Link
+            to="/progress"
+            className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+          >
+            <div className="text-xs text-slate-500">还没填固定课表的班级</div>
+            <div className="mt-1 flex items-baseline gap-1">
+              <span className="text-xl font-semibold text-slate-900">{todo?.noTimetableCount ?? 0}</span>
+              <span className="text-xs text-slate-400">个</span>
+            </div>
+            <div className="mt-1 truncate text-xs text-slate-500">
+              {(todo?.noTimetableCount ?? 0) === 0
+                ? `本学期每个班都填好了课表`
+                : `${(todo?.noTimetableNames ?? []).slice(0, 2).join('、')}${(todo?.noTimetableCount ?? 0) > 2 ? ' 等' : ''}`}
+            </div>
+          </Link>
+        </div>
+      </Card>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <Card className="p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-800">开始使用</h2>
+            <Badge tone="indigo">
+              {steps.filter((s) => s.done).length} / {steps.length}
+            </Badge>
+          </div>
+          <ol className="grid gap-1 sm:grid-cols-2">
+            {steps.map((s, index) => {
+              const Icon = s.icon;
+              return (
+                <li key={s.title}>
+                  <Link to={s.to} className="flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-slate-50">
+                    <span
+                      className={
+                        s.done
+                          ? 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600'
+                          : 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500'
+                      }
+                    >
+                      {s.done ? <CheckCircle2 size={16} /> : <Icon size={16} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-800">
+                        {index + 1}. {s.title}
+                      </span>
+                      <span className="block text-xs leading-snug text-slate-500">{s.desc}</span>
+                    </span>
+                    <ArrowRight size={15} className="shrink-0 text-slate-300" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="mb-3 text-sm font-semibold text-slate-800">数据在哪</h2>
+          <p className="text-sm leading-relaxed text-slate-600">
+            所有数据保存在这台电脑的浏览器里（IndexedDB），断网也能用。换电脑或重装系统前，请到
+            <Link to="/data" className="mx-1 font-medium text-indigo-600 hover:underline">
+              数据备份
+            </Link>
+            导出一份 JSON。
+          </p>
+          <div className="mt-4 space-y-2 rounded-lg bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-500">
+            <div>建议每学期末导出一次备份，文件名带日期，存到网盘或 U 盘。</div>
+            <div>
+              教案库仍是占位页：本地教案结构与联网检索计划在阶段 2 做，其余模块已可用。
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+

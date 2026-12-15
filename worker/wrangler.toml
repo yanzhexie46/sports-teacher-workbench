@@ -1,0 +1,7 @@
+name = "sports-plan-proxy"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+# 免费额度足够个人用：每天 10 万次请求
+# 部署：wrangler deploy
+
