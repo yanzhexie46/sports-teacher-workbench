@@ -152,9 +152,14 @@ export default function DataPage() {
     <div>
       <PageHeader
         title="数据备份"
-        description="数据只保存在本机浏览器。换电脑、清理浏览器缓存前，一定先导出。"
+        description="数据只保存在本机浏览器，请定期导出备份。"
         actions={<Badge tone="indigo">共 {total} 条记录</Badge>}
       />
+
+      <div role="note" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+        <strong>使用须知：请定期备份，避免数据丢失。</strong>
+        <p className="mt-1">工作台数据保存在当前浏览器配置文件中。更换设备、浏览器、浏览器配置文件或访问地址后，原数据可能不会显示；清理浏览器的站点数据可能会删除数据。请定期导出 JSON 并存放在安全位置。备份文件未加密，包含学生信息时请勿公开分享。</p>
+      </div>
 
       {message ? (
         <div className="mb-4">
