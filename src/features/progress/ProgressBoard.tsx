@@ -17,6 +17,7 @@ import {
   listUnits,
   removeSlot,
   timetableConflicts,
+  updateSlotVenue,
   updateLesson,
   weekdayLabel,
 } from '../../db/progress';
@@ -52,6 +53,7 @@ export default function ProgressBoard({
   const [slotOpen, setSlotOpen] = useState(false);
   const [slotWeekday, setSlotWeekday] = useState('1');
   const [slotPeriod, setSlotPeriod] = useState('3');
+  const [slotVenue, setSlotVenue] = useState('');
   const [fillMsg, setFillMsg] = useState('');
 
   const [extraOpen, setExtraOpen] = useState(false);
@@ -92,8 +94,10 @@ export default function ProgressBoard({
         semesterId,
         weekday: Number(slotWeekday),
         period: Number(slotPeriod) || 1,
+        venue: slotVenue,
       });
       setSlotOpen(false);
+      setSlotVenue('');
     } catch (e) {
       setError(e instanceof Error ? e.message : '添加失败');
     }
@@ -194,10 +198,19 @@ export default function ProgressBoard({
             {(slots ?? []).map((s) => (
               <span
                 key={s.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700"
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700"
               >
                 {weekdayLabel(s.weekday)} · 第 {s.period} 节
+                <Input
+                  aria-label={`${weekdayLabel(s.weekday)}第${s.period}节场地`}
+                  defaultValue={s.venue ?? ''}
+                  placeholder="场地"
+                  className="w-24 border-0 bg-transparent px-1 py-0 text-xs shadow-none focus-visible:ring-1"
+                  onBlur={(e) => void updateSlotVenue(s.id!, e.currentTarget.value)}
+                />
                 <button
+                  type="button"
+                  aria-label={`移除${weekdayLabel(s.weekday)}第${s.period}节固定课表`}
                   className="text-slate-400 transition hover:text-rose-600"
                   title="从课表移除"
                   onClick={() => void removeSlot(s.id!)}
@@ -523,6 +536,9 @@ export default function ProgressBoard({
               value={slotPeriod}
               onChange={(e) => setSlotPeriod(e.target.value)}
             />
+          </Field>
+          <Field label="场地（选填）" className="col-span-2">
+            <Input value={slotVenue} onChange={(e) => setSlotVenue(e.target.value)} placeholder="例如：田径场" />
           </Field>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-slate-500">
