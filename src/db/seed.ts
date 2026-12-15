@@ -46,6 +46,8 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
   const startYear = new Date().getFullYear();
   const yearName = schoolYearName(startYear);
   const yearId = await createYear(yearName, startYear);
+  const semesters = await db.semesters.where('yearId').equals(yearId).toArray();
+  const currentSemester = semesters.find((semester) => semester.isCurrent) ?? semesters[0];
 
   const total = classCount * size;
   const names = buildNames(total);
@@ -63,6 +65,11 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
       expectedSize: size,
       createdAt: Date.now(),
     });
+    const demoVenues = ['田径场', '篮球场', '操场东侧', '体育馆', '排球场'];
+    const demoSlot = { weekday: (i % 5) + 1, period: Math.floor(i / 5) + 1, venue: demoVenues[i % demoVenues.length] };
+    if (currentSemester?.id) {
+      await db.timetable.add({ classId, semesterId: currentSemester.id, ...demoSlot });
+    }
 
     const cohortYear = startYear - (grade - 7);
     const students: Student[] = [];
