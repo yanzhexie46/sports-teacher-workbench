@@ -64,22 +64,72 @@ async function searchDuck(q) {
   return out;
 }
 
+const MAX_PAGE_BYTES = 1_500_000;
+const MAX_REDIRECTS = 3;
+
+/** Block local/network targets so the public Worker cannot be used to probe private services. */
+function publicPageUrl(raw) {
+  const url = new URL(raw);
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  const ipLiteral = host.startsWith('[') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
+  const localName = host === 'localhost' || /\.(?:localhost|local|internal|test|invalid|home\.arpa)$/.test(host);
+  const badPort = url.port && url.port !== '80' && url.port !== '443';
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || ipLiteral || localName || badPort) {
+    throw new Error('只支持公开网站的 HTTP/HTTPS 地址');
+  }
+  return url;
+}
+
+async function fetchPublicPage(rawUrl) {
+  let url = publicPageUrl(rawUrl);
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+    const res = await fetch(url.toString(), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; SportsTeacherWorkbench/0.1)',
+        'Accept-Language': 'zh-CN,zh;q=0.9',
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      await res.body?.cancel();
+      if (!location || redirects === MAX_REDIRECTS) throw new Error('网页重定向次数过多');
+      url = publicPageUrl(new URL(location, url).toString());
+      continue;
+    }
+    const type = res.headers.get('content-type') || '';
+    const length = Number(res.headers.get('content-length') || 0);
+    if (length > MAX_PAGE_BYTES) throw new Error('网页内容过大，无法抓取');
+    if (!res.body) return { res, text: '' };
+    const reader = res.body.getReader();
+    const chunks = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_PAGE_BYTES) {
+        await reader.cancel();
+        throw new Error('网页内容过大，无法抓取');
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    return { res, text: new TextDecoder().decode(bytes), type };
+  }
+  throw new Error('网页重定向次数过多');
+}
+
 /** 抓正文：优先按 <article>/<main>/段落密度挑主内容区，退化为全文 */
 async function fetchPage(rawUrl) {
-  const url = new URL(rawUrl);
-  const res = await fetch(url.toString(), {
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36',
-      'Accept-Language': 'zh-CN,zh;q=0.9',
-    },
-    redirect: 'follow',
-  });
-  const type = res.headers.get('content-type') || '';
+  const { res, text: responseText, type = res.headers.get('content-type') || '' } = await fetchPublicPage(rawUrl);
   if (!/text\/html|application\/xhtml|text\/plain/.test(type)) {
     return { title: rawUrl, text: `（这个地址返回的是 ${type || '未知类型'}，无法当教案正文）` };
   }
-  let html = await res.text();
+  let html = responseText;
   const title = decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || rawUrl).trim();
 
   // 去掉脚本、样式、导航、页脚这类噪音
@@ -112,14 +162,15 @@ export default {
 
     try {
       if (url.pathname.endsWith('/search')) {
-        const q = url.searchParams.get('q') || '';
+        const q = (url.searchParams.get('q') || '').slice(0, 300);
         if (!q.trim()) return json({ error: '缺少 q 参数' }, 400);
         const results = await searchDuck(q);
         return json({ query: q, results });
       }
       if (url.pathname.endsWith('/page')) {
         const target = url.searchParams.get('url') || '';
-        if (!/^https?:\/\//.test(target)) return json({ error: '缺少合法的 url 参数' }, 400);
+        if (target.length > 2048) return json({ error: 'url 参数过长' }, 400);
+        try { publicPageUrl(target); } catch { return json({ error: '只支持公开网站的 HTTP/HTTPS 地址' }, 400); }
         const page = await fetchPage(target);
         return json(page);
       }
