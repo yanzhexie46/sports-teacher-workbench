@@ -89,18 +89,20 @@ export async function deleteEvent(eventId: number): Promise<void> {
 export interface EntryRow {
   entry: Entry;
   student?: Student;
+  teamMembers?: Student[];
   cls?: ClassRecord;
 }
 
 export async function entriesOfEvent(eventId: number): Promise<EntryRow[]> {
   const entries = await db.entries.where('eventId').equals(eventId).toArray();
-  const students = await db.students.bulkGet([...new Set(entries.map((e) => e.studentId))]);
+  const students = await db.students.bulkGet([...new Set(entries.flatMap((e) => [e.studentId, ...(e.relayMembers ?? [])]))]);
   const classes = await db.classes.bulkGet([...new Set(entries.map((e) => e.classId))]);
   const sm = new Map(students.filter((s) => !!s).map((s) => [s!.id!, s!]));
   const cm = new Map(classes.filter((c) => !!c).map((c) => [c!.id!, c!]));
   return entries.map((entry) => ({
     entry,
     student: sm.get(entry.studentId),
+    teamMembers: entry.relayMembers?.map((id) => sm.get(id)).filter((student): student is Student => !!student),
     cls: cm.get(entry.classId),
   }));
 }
@@ -110,8 +112,12 @@ export async function addEntry(input: {
   event: MeetEvent;
   studentId: number;
   classId: number;
+  relayMembers?: number[];
 }): Promise<{ ok: boolean; message: string }> {
   const { event, studentId, classId } = input;
+  const studentIds = [...new Set(input.relayMembers?.length ? input.relayMembers : [studentId])];
+  if (event.eventType === 'relay' && studentIds.length !== 4) return { ok: false, message: '4×100 米接力需要选择 4 名队员' };
+  if (event.eventType === 'relay' && studentIds.some((id) => !id)) return { ok: false, message: '接力队员信息无效' };
   // 组别限定性别：初中男子项目只能报男生，女子项目只能报女生
   const needGender = event.group.includes('男子')
     ? '男'
@@ -119,31 +125,33 @@ export async function addEntry(input: {
       ? '女'
       : null;
   if (needGender) {
-    const student = await db.students.get(studentId);
-    if (student && student.gender !== needGender) {
+    const students = await db.students.bulkGet(studentIds);
+    const wrongGender = students.find((student) => student && student.gender !== needGender);
+    if (wrongGender) {
       return {
         ok: false,
-        message: `这个项目是${event.group}，只能报${needGender}生（${student.name} 是${student.gender}生）`,
+        message: `这个项目是${event.group}，只能报${needGender}生（${wrongGender.name} 是${wrongGender.gender}生）`,
       };
     }
   }
   const same = await db.entries.where('eventId').equals(event.id!).toArray();
-  if (same.some((e) => e.studentId === studentId)) {
-    return { ok: false, message: '该学生已报名这个项目' };
+  if (same.some((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)))) {
+    return { ok: false, message: '队员中有人已报名这个项目' };
   }
   if (event.limitPerClass && same.filter((e) => e.classId === classId).length >= event.limitPerClass) {
     return { ok: false, message: `这个项目每班限报 ${event.limitPerClass} 人，已满` };
   }
   if (event.limitPerPerson) {
-    const mine = await db.entries.where('studentId').equals(studentId).toArray();
-    const eventIds = mine.map((e) => e.eventId);
+    const mine = await db.entries.toArray();
+    const studentEntries = mine.filter((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)));
+    const eventIds = studentEntries.map((e) => e.eventId);
     const events = await db.meetEvents.bulkGet([...new Set(eventIds)]);
     const inSameMeet = events.filter((e) => e?.meetId === event.meetId).length;
     if (inSameMeet >= event.limitPerPerson) {
       return { ok: false, message: `每人限报 ${event.limitPerPerson} 项，已满` };
     }
   }
-  await db.entries.add({ eventId: event.id!, studentId, classId });
+  await db.entries.add({ eventId: event.id!, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId });
   return { ok: true, message: '已报名' };
 }
 
@@ -165,9 +173,14 @@ export interface HeatResult {
  * - 组内按成绩名次给道次，优先 4/5/3/6 道居中，差的走边道；
  * - 田赛/趣味：不分道，按顺序排成 1 组（道次列仅作序号用）。
  */
-export async function assignHeats(eventId: number, perHeat = 8): Promise<HeatResult> {
+export async function assignHeats(eventId: number, perHeat = 8, round: 'prelim' | 'final' = 'final'): Promise<HeatResult> {
   const event = await db.meetEvents.get(eventId);
-  const entries = await db.entries.where('eventId').equals(eventId).toArray();
+  let entries = await db.entries.where('eventId').equals(eventId).toArray();
+  if (round === 'final' && event?.rounds === 'prelim-final') {
+    const roundResults = await db.results.where('eventId').equals(eventId).toArray();
+    const qualified = new Set(roundResults.filter((result) => result.qualified).map((result) => result.studentId));
+    entries = entries.filter((entry) => qualified.has(entry.studentId));
+  }
   if (!entries.length) return { assigned: 0, heats: 0, laneBased: false };
   const laneBased = event?.category === '径赛';
   const ordered = [...entries].sort(
@@ -176,7 +189,9 @@ export async function assignHeats(eventId: number, perHeat = 8): Promise<HeatRes
 
   if (!laneBased) {
     for (let i = 0; i < ordered.length; i++) {
-      await db.entries.update(ordered[i].id!, { heat: 1, lane: i + 1 });
+      await db.entries.update(ordered[i].id!, round === 'prelim'
+        ? { qualifyingHeat: 1, qualifyingLane: i + 1 }
+        : { heat: 1, lane: i + 1 });
     }
     return { assigned: ordered.length, heats: 1, laneBased: false };
   }
@@ -206,13 +221,9 @@ export async function assignHeats(eventId: number, perHeat = 8): Promise<HeatRes
       }
       usedLanes.add(lane);
       const entry = list[i];
-      await db.entries.update(entry.id!, { heat, lane });
-      const res = await db.results
-        .where('eventId')
-        .equals(eventId)
-        .filter((r) => r.studentId === entry.studentId)
-        .first();
-      if (res?.id) await db.results.update(res.id, { heat, lane });
+      await db.entries.update(entry.id!, round === 'prelim'
+        ? { qualifyingHeat: heat, qualifyingLane: lane }
+        : { heat, lane });
     }
   }
   return { assigned: ordered.length, heats: heatCount, laneBased: true };
@@ -221,7 +232,9 @@ export async function assignHeats(eventId: number, perHeat = 8): Promise<HeatRes
 /** 清空编排，回到「手填组次/道次」状态 */
 export async function clearHeats(eventId: number): Promise<void> {
   const entries = await db.entries.where('eventId').equals(eventId).toArray();
-  for (const e of entries) await db.entries.update(e.id!, { heat: undefined, lane: undefined });
+  for (const e of entries) await db.entries.update(e.id!, { heat: undefined, lane: undefined, qualifyingHeat: undefined, qualifyingLane: undefined });
+  const results = await db.results.where('eventId').equals(eventId).toArray();
+  for (const result of results) await db.results.update(result.id!, { qualifyingRank: undefined, qualified: false });
 }
 
 export async function removeEntry(eventId: number, studentId: number): Promise<void> {
@@ -294,14 +307,28 @@ export async function saveResult(input: {
   eventId: number;
   studentId: number;
   result?: string;
+  attempts?: string[];
   rank?: number;
+  round?: 'prelim' | 'final';
   event: MeetEvent;
 }): Promise<BonusJudgement> {
+  if (input.round === 'prelim') {
+    const hit = await db.results.where('eventId').equals(input.eventId).filter((row) => row.studentId === input.studentId).first();
+    const patch = { qualifyingResult: input.result, qualifyingRank: input.rank, qualified: false };
+    if (hit?.id) await db.results.update(hit.id, patch);
+    else await db.results.add({ eventId: input.eventId, studentId: input.studentId, ...patch });
+    return { recordBonus: false, levelBonus: false, multiplier: 1 };
+  }
+  const attempts = input.attempts?.map((mark) => mark.trim());
+  const marks = (attempts ?? []).map((mark) => ({ mark, value: parseMark(mark) })).filter((item): item is { mark: string; value: number } => item.value !== undefined);
+  const bestAttempt = marks.sort((a, b) => directionOf(input.event) === 'lower' ? a.value - b.value : b.value - a.value)[0]?.mark;
+  const result = bestAttempt ?? input.result;
   const base = input.rank ? POINTS_BY_RANK[input.rank] ?? 0 : 0;
-  const bonus = judgeBonus(input.event, input.result);
+  const bonus = judgeBonus(input.event, result);
   const points = input.rank ? base * bonus.multiplier : undefined;
   const patch = {
-    result: input.result,
+    result,
+    attempts,
     rank: input.rank,
     basePoints: input.rank ? base : undefined,
     recordBonus: bonus.recordBonus,
@@ -316,6 +343,45 @@ export async function saveResult(input: {
   }
   await db.results.add({ eventId: input.eventId, studentId: input.studentId, ...patch });
   return bonus;
+}
+
+/** 每組前 N 名直晉，再按最好成績補足 Q 個名額；並列保留，交由裁判確認。 */
+export async function advanceToFinal(eventId: number, placesPerHeat = 2, fastestCount = 2): Promise<number> {
+  const event = await db.meetEvents.get(eventId);
+  if (!event) return 0;
+  const [entries, results] = await Promise.all([
+    db.entries.where('eventId').equals(eventId).toArray(),
+    db.results.where('eventId').equals(eventId).toArray(),
+  ]);
+  const resultMap = new Map(results.map((row) => [row.studentId, row]));
+  const byHeat = new Map<number, Entry[]>();
+  const calculatedRanks = new Map<number, number>();
+  entries.forEach((entry) => {
+    if (entry.qualifyingHeat) byHeat.set(entry.qualifyingHeat, [...(byHeat.get(entry.qualifyingHeat) ?? []), entry]);
+  });
+  const qualified = new Set<number>();
+  for (const heatEntries of byHeat.values()) {
+    const ranked = heatEntries.map((entry) => ({ entry, result: resultMap.get(entry.studentId) }))
+      .map((row) => ({ ...row, mark: parseMark(row.result?.qualifyingResult) }))
+      .filter((row): row is typeof row & { mark: number } => row.mark !== undefined)
+      .sort((a, b) => directionOf(event) === 'lower' ? a.mark - b.mark : b.mark - a.mark);
+    let priorMark: number | undefined;
+    let priorRank = 0;
+    ranked.forEach((row, index) => {
+      if (priorMark !== row.mark) priorRank = index + 1;
+      priorMark = row.mark;
+      calculatedRanks.set(row.entry.studentId, priorRank);
+      if (priorRank <= placesPerHeat) qualified.add(row.entry.studentId);
+    });
+  }
+  const timed = entries.map((entry) => ({ entry, mark: parseMark(resultMap.get(entry.studentId)?.qualifyingResult) }))
+    .filter((row): row is { entry: Entry; mark: number } => row.mark !== undefined)
+    .sort((a, b) => directionOf(event) === 'lower' ? a.mark - b.mark : b.mark - a.mark);
+  timed.filter((row) => !qualified.has(row.entry.studentId)).slice(0, fastestCount).forEach((row) => qualified.add(row.entry.studentId));
+  await db.transaction('rw', db.results, async () => {
+    for (const result of results) await db.results.update(result.id!, { qualifyingRank: calculatedRanks.get(result.studentId), qualified: qualified.has(result.studentId) });
+  });
+  return qualified.size;
 }
 
 // ---------- 校记录榜 ----------

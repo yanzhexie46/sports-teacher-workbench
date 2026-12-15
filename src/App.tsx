@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './app/AppLayout';
 import Dashboard from './pages/Dashboard';
 import PlansPage from './pages/PlansPage';
@@ -10,7 +10,6 @@ import ProgressPage from './pages/ProgressPage';
 import FitnessPage from './pages/FitnessPage';
 import ProfilesPage from './pages/ProfilesPage';
 import MeetPage from './pages/MeetPage';
-import Meet121Page from './pages/Meet121Page';
 import TeamPage from './pages/TeamPage';
 import ClassDetail from './pages/ClassDetail';
 import StudentDetail from './pages/StudentDetail';
@@ -26,7 +25,7 @@ export default function App() {
         <Route path="fitness" element={<FitnessPage />} />
         <Route path="profiles" element={<ProfilesPage />} />
         <Route path="meets" element={<MeetPage />} />
-        <Route path="meets/121" element={<Meet121Page />} />
+        <Route path="meets/121" element={<Navigate to="/meets?tab=events" replace />} />
         <Route path="teams" element={<TeamPage />} />
 
         <Route path="settings/years" element={<YearsPage />} />

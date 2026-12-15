@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ExternalLink, Flag, Medal, Plus, Trash2, Users } from 'lucide-react';
+import { Flag, Medal, Plus, Trash2, Users } from 'lucide-react';
 import { db } from '../db/db';
 import type { EntryRow } from '../db/meets';
 import { getCurrentYear, listClasses, listStudentsOfClass } from '../db/repos';
@@ -21,6 +21,7 @@ import {
   listRecords,
   meetBests,
   removeEntry,
+  advanceToFinal,
   resultsOfEvent,
   saveResult,
   updateEvent,
@@ -56,31 +57,36 @@ async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEven
   for (const other of events) {
     if (other.id === event.id || !eventTimesOverlap(event, other)) continue;
     const entries = await entriesOfEvent(other.id!);
-    if (entries.some((row) => row.entry.studentId === studentId)) conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
+    if (entries.some((row) => row.entry.studentId === studentId || row.entry.relayMembers?.includes(studentId))) {
+      conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
+    }
   }
   return conflicts;
 }
 
-const PRESET_EVENTS: Array<Pick<MeetEvent, 'name' | 'category'>> = [
-  { name: '50 米', category: '径赛' },
-  { name: '100 米', category: '径赛' },
-  { name: '200 米', category: '径赛' },
-  { name: '400 米', category: '径赛' },
-  { name: '800 米', category: '径赛' },
-  { name: '1000 米', category: '径赛' },
-  { name: '4×100 米接力', category: '径赛' },
-  { name: '跳高', category: '田赛' },
-  { name: '跳远', category: '田赛' },
-  { name: '立定跳远', category: '田赛' },
-  { name: '实心球', category: '田赛' },
-  { name: '1 分钟跳绳', category: '趣味' },
+const PRESET_EVENTS: Array<Pick<MeetEvent, 'name' | 'category' | 'eventType' | 'rounds' | 'attempts'>> = [
+  { name: '50 米', category: '径赛', eventType: 'track', rounds: 'prelim-final' },
+  { name: '100 米', category: '径赛', eventType: 'track', rounds: 'prelim-final' },
+  { name: '200 米', category: '径赛', eventType: 'track', rounds: 'prelim-final' },
+  { name: '400 米', category: '径赛', eventType: 'track', rounds: 'prelim-final' },
+  { name: '800 米', category: '径赛', eventType: 'track', rounds: 'single' },
+  { name: '1000 米', category: '径赛', eventType: 'track', rounds: 'single' },
+  { name: '4×100 米接力', category: '径赛', eventType: 'relay', rounds: 'prelim-final' },
+  { name: '跳高', category: '田赛', eventType: 'field-height' },
+  { name: '跳远', category: '田赛', eventType: 'field-distance', attempts: 3 },
+  { name: '立定跳远', category: '田赛', eventType: 'field-distance', attempts: 3 },
+  { name: '实心球', category: '田赛', eventType: 'field-distance', attempts: 3 },
 ];
 
 export default function MeetPage() {
+  const [searchParams] = useSearchParams();
   const meets = useLiveQuery(() => listMeets(), []);
   const currentYear = useLiveQuery(() => getCurrentYear(), []);
   const [meetId, setMeetId] = useState<number | null>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('events');
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>(() => {
+    const requested = searchParams.get('tab');
+    return TABS.some((item) => item.key === requested) ? requested as (typeof TABS)[number]['key'] : 'events';
+  });
   /** 成绩册导出/打印按班级过滤；0 表示全部班级 */
   const [resultClassId, setResultClassId] = useState(0);
   const [collapsedEventGroups, setCollapsedEventGroups] = useState<Set<string>>(() => new Set());
@@ -243,6 +249,9 @@ export default function MeetPage() {
       meetId: activeMeetId,
       name: evName,
       category: evCategory,
+      eventType: evCategory === '田赛' ? (evName === '跳高' ? 'field-height' : 'field-distance') : evName.includes('接力') ? 'relay' : 'track',
+      rounds: evCategory === '径赛' ? 'prelim-final' : 'single',
+      attempts: evCategory === '田赛' && evName !== '跳高' ? 3 : undefined,
       group: `${gradeLabel(evGrade)}${evGender}`,
       grade: evGrade,
       limitPerClass: Number(evPerClass) || undefined,
@@ -271,6 +280,9 @@ export default function MeetPage() {
         meetId: activeMeetId,
         name: p.name,
         category: p.category,
+        eventType: p.eventType,
+        rounds: p.rounds,
+        attempts: p.attempts,
         group,
         grade: presetGrade,
         limitPerClass: 3,
@@ -578,16 +590,10 @@ export default function MeetPage() {
   return (
     <div>
       <PageHeader
-        title="校运会"
-        description="项目 → 报名与编排 → 成绩，按步骤完成一场运动会"
+        title="田径运动会"
+        description="在工作台内完成田径项目、接力报名、预赛决赛编排、田赛试次、成绩积分与打印"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/meets/121">
-              <Button variant="secondary">
-                <ExternalLink size={16} />
-                编排系统（121）
-              </Button>
-            </Link>
             <Button onClick={() => setMeetOpen(true)}>
               <Plus size={16} />
               新建运动会
@@ -840,7 +846,7 @@ export default function MeetPage() {
       <Modal
         open={exportOpen}
         title="导出与打印"
-        description="选择要给检录、班级或 121 编排使用的材料。"
+        description="选择要给检录、班级或裁判使用的材料。"
         onClose={() => setExportOpen(false)}
         footer={<Button variant="secondary" onClick={() => setExportOpen(false)}>完成</Button>}
       >
@@ -1030,22 +1036,29 @@ function EntriesPanel({
   );
   const [message, setMessage] = useState('');
   const [pick, setPick] = useState('');
+  const [relayPicks, setRelayPicks] = useState<string[]>([]);
+  const [round, setRound] = useState<'prelim' | 'final'>('prelim');
+  const useRounds = event?.rounds === 'prelim-final';
 
   const needGender = event?.group.includes('男子')
     ? '男'
     : event?.group.includes('女子')
       ? '女'
       : null;
-  const entered = new Set((rows ?? []).map((r) => r.entry.studentId));
+  const entered = new Set((rows ?? []).flatMap((r) => r.entry.relayMembers ?? [r.entry.studentId]));
 
   async function handleAdd() {
     if (!event?.id || !activeClassId || !pick) return;
-    const studentId = Number(pick);
-    const conflicts = await findStudentScheduleConflicts(events, event, studentId);
-    if (conflicts.length && !confirm(`该学生已报名同一时段的项目：\n${conflicts.join('\n')}\n\n仍要继续报名吗？`)) return;
-    const res = await addEntry({ event, studentId, classId: activeClassId });
-    setMessage(res.ok ? `已报名：${roster?.find((r) => r.student.id === Number(pick))?.student.name ?? ''}` : res.message);
+    const studentIds = event.eventType === 'relay' ? relayPicks.map(Number) : [Number(pick)];
+    if (event.eventType === 'relay' && studentIds.length !== 4) { setMessage('接力项目请选择 4 名队员。'); return; }
+    const conflictLists = await Promise.all(studentIds.map((studentId) => findStudentScheduleConflicts(events, event, studentId)));
+    const conflicts = [...new Set(conflictLists.flat())];
+    if (conflicts.length && !confirm(`队员中有人已报名同一时段的项目：\n${conflicts.join('\n')}\n\n仍要继续报名吗？`)) return;
+    const res = await addEntry({ event, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId: activeClassId });
+    const memberNames = studentIds.map((id) => roster?.find((row) => row.student.id === id)?.student.name).filter(Boolean).join('、');
+    setMessage(res.ok ? `已报名${event.eventType === 'relay' ? '接力队' : ''}：${memberNames}` : res.message);
     setPick('');
+    setRelayPicks([]);
   }
 
   if (!events.length) {
@@ -1074,7 +1087,13 @@ function EntriesPanel({
               ))}
             </Select>
           </Field>
-          <Field label="学生">
+          {event?.eventType === 'relay' ? <fieldset className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-medium text-slate-600">选择 4 名接力队员</legend>
+            <div className="space-y-1">{(roster ?? []).filter((row) => !needGender || row.student.gender === needGender).map((row) => <label key={row.student.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
+              <input type="checkbox" checked={relayPicks.includes(String(row.student.id))} disabled={entered.has(row.student.id!) || (relayPicks.length >= 4 && !relayPicks.includes(String(row.student.id)))} onChange={(e) => setRelayPicks((previous) => e.target.checked ? [...previous, String(row.student.id)] : previous.filter((id) => id !== String(row.student.id)))} />
+              <span>{row.enrollment.classNo} 号 · {row.student.name}</span>{entered.has(row.student.id!) ? <span className="text-xs text-slate-400">已报</span> : null}
+            </label>)}</div>
+          </fieldset> : <Field label="学生">
             <Select value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">选择学生</option>
               {(roster ?? [])
@@ -1086,9 +1105,9 @@ function EntriesPanel({
                   </option>
                 ))}
             </Select>
-          </Field>
+          </Field>}
           <div className="flex items-end">
-            <Button onClick={handleAdd} disabled={!pick}>
+            <Button onClick={handleAdd} disabled={event?.eventType === 'relay' ? relayPicks.length !== 4 : !pick}>
               <Plus size={16} />
               报名
             </Button>
@@ -1110,15 +1129,16 @@ function EntriesPanel({
             <Users size={16} className="text-slate-400" />
             已报名单
             <span className="ml-1 text-xs font-normal text-slate-400">
-              径赛按成绩蛇形分组、4/5/3/6 道居中；田赛不分道
+              {event?.eventType === 'field-distance' ? `远度项目每人 ${event.attempts ?? 3} 次，最佳成绩排名` : '径赛按成绩蛇形分组、4/5/3/6 道居中'}
             </span>
           </div>
           <div className="flex items-center gap-2">
+            {useRounds ? <Select aria-label="编排轮次" value={round} onChange={(e) => setRound(e.target.value as 'prelim' | 'final')} className="w-32 py-1 text-xs"><option value="prelim">预赛</option><option value="final">决赛</option></Select> : null}
             <Button
               variant="secondary"
               disabled={!(rows ?? []).length}
               onClick={async () => {
-                const r = await assignHeats(eventId!);
+                const r = await assignHeats(eventId!, 8, useRounds ? round : 'final');
                 setMessage(
                   r.laneBased
                     ? `已编排 ${r.assigned} 人：${r.heats} 组，按成绩蛇形分配、中间道优先`
@@ -1128,7 +1148,7 @@ function EntriesPanel({
             >
               自动安排组次与道次
             </Button>
-            {(rows ?? []).some((r) => r.entry.heat || r.entry.lane) ? (
+            {(rows ?? []).some((r) => r.entry.heat || r.entry.lane || r.entry.qualifyingHeat || r.entry.qualifyingLane) ? (
               <details className="relative">
                 <summary className="cursor-pointer rounded-md px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100">更多</summary>
                 <div className="absolute right-0 z-10 mt-1 w-48 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
@@ -1151,7 +1171,7 @@ function EntriesPanel({
                 <Th>班级</Th>
                 <Th>姓名</Th>
                 <Th>性别</Th>
-                <Th className="w-20">组次</Th>
+                <Th className="w-20">{useRounds && round === 'prelim' ? '预赛组' : '决赛组'}</Th>
                 <Th className="w-20">道次</Th>
                 <Th className="w-16" />
               </tr>
@@ -1161,14 +1181,14 @@ function EntriesPanel({
                 <tr key={r.entry.id}>
                   <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
                   <Td className="font-medium text-slate-900">
-                    {r.student?.name ?? '—'}
+                    {event?.eventType === 'relay' ? r.teamMembers?.map((student) => student.name).join(' / ') ?? '接力队' : r.student?.name ?? '—'}
                     {needGender && r.student && r.student.gender !== needGender ? (
                       <span className="ml-2 text-[11px] font-normal text-rose-600">性别不符</span>
                     ) : null}
                   </Td>
                   <Td className="text-slate-500">{r.student?.gender ?? '—'}</Td>
-                  <Td className="text-slate-600">{r.entry.heat ?? '—'}</Td>
-                  <Td className="text-slate-600">{r.entry.lane ?? '—'}</Td>
+                  <Td className="text-slate-600">{(useRounds && round === 'prelim' ? r.entry.qualifyingHeat : r.entry.heat) ?? '—'}</Td>
+                  <Td className="text-slate-600">{(useRounds && round === 'prelim' ? r.entry.qualifyingLane : r.entry.lane) ?? '—'}</Td>
                   <Td>
                     <button
                       type="button"
@@ -1202,6 +1222,8 @@ function ResultsPanel({
   setEventId: (id: number) => void;
   event?: MeetEvent;
 }) {
+  const [round, setRound] = useState<'prelim' | 'final'>('final');
+  const [roundMessage, setRoundMessage] = useState('');
   const rows = useLiveQuery(
     async () => (eventId ? entriesOfEvent(eventId) : []),
     [eventId],
@@ -1211,12 +1233,13 @@ function ResultsPanel({
     [eventId],
   );
   const scores = useLiveQuery(async () => teamScores(meetId), [meetId]);
+  const currentRows = (rows ?? []).filter((row) => round !== 'final' || event?.rounds !== 'prelim-final' || results?.get(row.entry.studentId)?.qualified);
 
   const ranked = useMemo(() => {
     return (rows ?? [])
-      .filter((r) => results?.get(r.entry.studentId)?.rank)
-      .sort((a, b) => (results?.get(a.entry.studentId)?.rank ?? 99) - (results?.get(b.entry.studentId)?.rank ?? 99));
-  }, [rows, results]);
+      .filter((r) => round === 'prelim' ? results?.get(r.entry.studentId)?.qualifyingRank : results?.get(r.entry.studentId)?.rank)
+      .sort((a, b) => (round === 'prelim' ? results?.get(a.entry.studentId)?.qualifyingRank ?? 99 : results?.get(a.entry.studentId)?.rank ?? 99) - (round === 'prelim' ? results?.get(b.entry.studentId)?.qualifyingRank ?? 99 : results?.get(b.entry.studentId)?.rank ?? 99));
+  }, [rows, results, round]);
 
   if (!events.length) {
     return <Card className="p-8 text-sm text-slate-500">先在「项目设置」里添加项目。</Card>;
@@ -1225,7 +1248,8 @@ function ResultsPanel({
   return (
     <div className="space-y-4">
       <Card className="p-4">
-        <div className="max-w-md">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full max-w-md">
           <Field label="录入哪个项目的成绩">
             <Select value={eventId ?? ''} onChange={(e) => setEventId(Number(e.target.value))}>
               {events.map((e) => (
@@ -1235,10 +1259,14 @@ function ResultsPanel({
               ))}
             </Select>
           </Field>
+          </div>
+          {event?.rounds === 'prelim-final' ? <>
+            <Field label="轮次"><Select value={round} onChange={(e) => setRound(e.target.value as 'prelim' | 'final')} className="w-32"><option value="prelim">预赛</option><option value="final">决赛</option></Select></Field>
+            {round === 'prelim' ? <Button variant="secondary" onClick={async () => { const count = await advanceToFinal(eventId!, 2, 2); setRoundMessage(`已按每组前 2 名 + 最快 2 名标记 ${count} 名晋级者；请核对后安排决赛。`); }}>自动标记晋级</Button> : null}
+          </> : null}
         </div>
-        <p className="mt-2 text-xs text-slate-400">
-          成绩可填时间/距离/次数，名次填 1–8，积分按 9/7/6/5/4/3/2/1 自动算。
-        </p>
+        <p className="mt-2 text-xs text-slate-400">{round === 'prelim' ? '预赛录入后可按每组前二名及最快成绩自动标记晋级者；预赛不计团体分。' : '决赛名次填 1–8，积分按 9/7/6/5/4/3/2/1 自动计算。'}</p>
+        {roundMessage ? <p role="status" className="mt-2 text-xs text-indigo-700">{roundMessage}</p> : null}
       </Card>
 
       <Card>
@@ -1246,7 +1274,7 @@ function ResultsPanel({
           <Medal size={16} className="text-amber-500" />
           {event ? `${event.name} · ${event.group}` : '成绩'}
         </div>
-        {(rows ?? []).length === 0 ? (
+        {currentRows.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-slate-400">这个项目还没人报名。</div>
         ) : (
           <Table>
@@ -1254,22 +1282,32 @@ function ResultsPanel({
               <tr>
                 <Th>班级</Th>
                 <Th className="w-28">姓名</Th>
-                <Th className="w-40">成绩</Th>
+                {event?.eventType === 'field-distance' ? <><Th className="w-24">试次 1</Th><Th className="w-24">试次 2</Th><Th className="w-24">试次 3</Th><Th className="w-24">最佳</Th></> : <Th className="w-40">成绩</Th>}
                 <Th className="w-24">名次</Th>
                 <Th className="w-24">积分</Th>
                 <Th className="w-36">加分</Th>
               </tr>
             </thead>
             <tbody>
-              {(rows ?? []).map((r) => {
+              {currentRows.map((r) => {
                 const res = results?.get(r.entry.studentId);
                 return (
                   <tr key={r.entry.id}>
                     <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
                     <Td className="font-medium text-slate-900">{r.student?.name ?? '—'}</Td>
-                    <Td>
+                    {event?.eventType === 'field-distance' ? <>
+                      {[0, 1, 2].map((attemptIndex) => <Td key={attemptIndex}>
+                        <Input type="number" step="0.01" min={0} defaultValue={res?.attempts?.[attemptIndex] ?? ''} aria-label={`${r.student?.name ?? '学生'}试次${attemptIndex + 1}`} className="w-20 py-1 text-sm" onBlur={(e) => {
+                          if (!event) return;
+                          const attempts = [...(res?.attempts ?? ['', '', ''])];
+                          attempts[attemptIndex] = e.target.value.trim();
+                          void saveResult({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
+                        }} />
+                      </Td>)}
+                      <Td className="font-medium">{res?.result ?? '—'}</Td>
+                    </> : <Td>
                       <Input
-                        defaultValue={res?.result ?? ''}
+                        defaultValue={round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? ''}
                         placeholder="13.52 / 4.20 / 7"
                         className="w-32 py-1 text-sm"
                         onBlur={(e) => {
@@ -1278,18 +1316,20 @@ function ResultsPanel({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
                             result: e.target.value.trim() || undefined,
-                            rank: res?.rank,
+                            attempts: round === 'final' ? res?.attempts : undefined,
+                            rank: round === 'prelim' ? res?.qualifyingRank : res?.rank,
+                            round,
                             event,
                           });
                         }}
                       />
-                    </Td>
+                    </Td>}
                     <Td>
                       <Input
                         type="number"
                         min={1}
                         max={8}
-                        defaultValue={res?.rank ?? ''}
+                        defaultValue={(round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? ''}
                         placeholder="—"
                         className="w-20 py-1 text-sm"
                         onBlur={(e) => {
@@ -1298,15 +1338,17 @@ function ResultsPanel({
                           void saveResult({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
-                            result: res?.result,
+                            result: round === 'prelim' ? res?.qualifyingResult : res?.result,
+                            attempts: round === 'final' ? res?.attempts : undefined,
                             rank: raw === '' ? undefined : Number(raw),
+                            round,
                             event,
                           });
                         }}
                       />
                     </Td>
                     <Td>
-                      <span className="font-medium text-slate-800">{res?.points ?? '—'}</span>
+                      <span className="font-medium text-slate-800">{round === 'prelim' ? (res?.qualified ? <Badge tone="green">已晋级</Badge> : res?.qualifyingRank ? '待定' : '—') : res?.points ?? '—'}</span>
                       {(res?.multiplier ?? 1) > 1 ? (
                         <span className="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-600">
                           ×2

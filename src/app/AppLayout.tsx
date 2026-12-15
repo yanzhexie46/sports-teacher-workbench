@@ -5,7 +5,6 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
-  ClipboardList,
   Database,
   LayoutDashboard,
   Radar,
@@ -24,8 +23,7 @@ const MAIN_NAV = [
   { to: '/progress', label: '教学进度', icon: CalendarCheck },
   { to: '/fitness', label: '体测与素质', icon: Activity },
   { to: '/profiles', label: '素质画像', icon: Radar },
-  { to: '/meets', label: '校运会', icon: Trophy },
-  { to: '/meets/121', label: '编排（121）', icon: ClipboardList },
+  { to: '/meets', label: '田径运动会', icon: Trophy },
   { to: '/teams', label: '运动队', icon: Users },
 ];
 

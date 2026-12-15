@@ -205,6 +205,12 @@ export interface MeetEvent {
   meetId: number;
   name: string;
   category: '径赛' | '田赛' | '趣味';
+  /** 田径项目的成绩采集方式；老数据未填写时按 category 推断 */
+  eventType?: 'track' | 'relay' | 'field-distance' | 'field-height';
+  /** 径赛轮次；首轮支持预赛与决赛 */
+  rounds?: 'single' | 'prelim-final';
+  /** 远度田赛每名运动员的试投/试跳次数 */
+  attempts?: number;
   group: string;
   /** 参赛年级：项目按年级分开比赛（七年级只跟七年级比） */
   grade?: number;
@@ -229,11 +235,15 @@ export interface Entry {
   id?: number;
   eventId: number;
   studentId: number;
+  /** 接力队成员名单；studentId 为队长，用于兼容既有成绩与档案关联 */
+  relayMembers?: number[];
   classId: number;
   seed?: number;
   /** 径赛分组 / 道次，可在秩序册里编排 */
   heat?: number;
   lane?: number;
+  qualifyingHeat?: number;
+  qualifyingLane?: number;
 }
 
 export interface ResultRecord {
@@ -243,7 +253,12 @@ export interface ResultRecord {
   heat?: number;
   lane?: number;
   result?: string;
+  /** 远度田赛每次试跳/试投原始成绩，result 保存最佳成绩 */
+  attempts?: string[];
   rank?: number;
+  qualifyingResult?: string;
+  qualifyingRank?: number;
+  qualified?: boolean;
   /** 名次基础分 */
   basePoints?: number;
   /** 破校记录 / 达二级（两项同时完成不叠加，仍只 ×2） */
