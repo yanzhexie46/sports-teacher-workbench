@@ -150,6 +150,7 @@ export async function addSlot(input: {
   semesterId: number;
   weekday: number;
   period: number;
+  venue?: string;
   note?: string;
 }): Promise<number> {
   const weekday = Math.max(1, Math.min(7, Math.round(input.weekday)));
@@ -176,8 +177,13 @@ export async function addSlot(input: {
     semesterId: input.semesterId,
     weekday,
     period,
+    venue: input.venue?.trim() || undefined,
     note: input.note?.trim() || undefined,
   });
+}
+
+export async function updateSlotVenue(id: number, venue: string): Promise<void> {
+  await db.timetable.update(id, { venue: venue.trim() || undefined });
 }
 
 /** 这个时间点是否已被别的班占用，返回「年级+班名」 */
