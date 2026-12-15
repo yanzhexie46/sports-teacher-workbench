@@ -655,6 +655,7 @@ export default function MeetPage() {
                   : tab === 'entries'
                     ? '选择项目、班级和学生；报名后可自动安排组次与道次。已安排时段会提示撞项。'
                     : '先从常见项目开始，也可按需要添加单个项目。'
+                }
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {tab === 'results' ? (
