@@ -298,6 +298,7 @@ function Roster({ teamId, onNotice }: { teamId: number; onNotice: (s: string) =>
                 <Td className="text-slate-600">{cls ? `${cls.grade}年级${cls.name}` : '—'}</Td>
                 <Td>
                   <Input
+                    key={`${teamId}-${athlete.id}-event`}
                     defaultValue={athlete.event ?? ''}
                     placeholder="专项"
                     onBlur={async (e) => {
@@ -371,6 +372,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                 <Td className="text-slate-500">第 {p.weekNo} 周</Td>
                 <Td>
                   <Input
+                    key={`${teamId}-${p.id}-content`}
                     defaultValue={p.content}
                     onBlur={async (e) => {
                       const v = e.target.value.trim();
@@ -380,6 +382,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                 </Td>
                 <Td>
                   <Input
+                    key={`${teamId}-${p.id}-volume`}
                     defaultValue={p.volume ?? ''}
                     placeholder="如 3×200m"
                     onBlur={async (e) => {
@@ -390,6 +393,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                 </Td>
                 <Td>
                   <Input
+                    key={`${teamId}-${p.id}-intensity`}
                     defaultValue={p.intensity ?? ''}
                     placeholder="中/大"
                     onBlur={async (e) => {
@@ -418,7 +422,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
       {open && (
         <AddPlanModal
           teamId={teamId}
-          nextWeek={(plans && plans.length ? plans[plans.length - 1].weekNo : 0) + 1}
+          nextWeek={Math.max(0, ...(plans ?? []).map((plan) => plan.weekNo)) + 1}
           onClose={() => setOpen(false)}
           onDone={() => {
             setOpen(false);
@@ -514,6 +518,9 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
   }, [logs]);
 
   const save = async (athleteId: number, patch: Partial<TrainingLog>) => {
+    if (patch.completion !== undefined && (!Number.isFinite(patch.completion) || patch.completion < 0 || patch.completion > 100)) { onNotice('完成度须在 0–100% 之间'); return; }
+    if (patch.rpe !== undefined && (!Number.isFinite(patch.rpe) || patch.rpe < 1 || patch.rpe > 10)) { onNotice('RPE 须在 1–10 之间'); return; }
+    if (patch.duration !== undefined && (!Number.isFinite(patch.duration) || patch.duration <= 0)) { onNotice('训练时长须大于 0 分钟'); return; }
     await saveLog({ teamId, date, athleteId, ...patch });
     setVersion((v) => v + 1);
   };
@@ -527,9 +534,10 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
         <Button
           variant="secondary"
           onClick={async () => {
+            if ((logs ?? []).some((log) => log.attendance === '请假' || log.attendance === '缺席') && !confirm(`${date} 已有请假或缺席记录，确定全部改为出勤吗？`)) return;
             await markAllPresent(teamId, date, (rows ?? []).map((r) => r.athlete));
             setVersion((v) => v + 1);
-            onNotice('已把今天全部标记为出勤');
+            onNotice(`已把 ${date} 全部标记为出勤`);
           }}
         >
           <Users size={16} /> 全员出勤
@@ -594,7 +602,9 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                   </Td>
                   <Td>
                     <Input
+                      key={`${teamId}-${date}-${athlete.id}-completion`}
                       type="number"
+                      min={0} max={100}
                       defaultValue={log?.completion ?? ''}
                       placeholder="%"
                       onBlur={(e) => save(athlete.id!, { completion: e.target.value ? Number(e.target.value) : undefined })}
@@ -602,7 +612,9 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                   </Td>
                   <Td>
                     <Input
+                      key={`${teamId}-${date}-${athlete.id}-rpe`}
                       type="number"
+                      min={1} max={10}
                       defaultValue={log?.rpe ?? ''}
                       placeholder="1-10"
                       onBlur={(e) => save(athlete.id!, { rpe: e.target.value ? Number(e.target.value) : undefined })}
@@ -610,7 +622,9 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                   </Td>
                   <Td>
                     <Input
+                      key={`${teamId}-${date}-${athlete.id}-duration`}
                       type="number"
+                      min={0}
                       defaultValue={log?.duration ?? ''}
                       placeholder="分钟"
                       onBlur={(e) => save(athlete.id!, { duration: e.target.value ? Number(e.target.value) : undefined })}
@@ -618,6 +632,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                   </Td>
                   <Td>
                     <Input
+                      key={`${teamId}-${date}-${athlete.id}-note`}
                       defaultValue={log?.note ?? ''}
                       placeholder="伤情 / 状态"
                       onBlur={(e) => save(athlete.id!, { note: e.target.value.trim() || undefined })}

@@ -181,6 +181,7 @@ export default function BehaviorBoard({ classId, semesterId }: { classId: number
                   </Td>
                   <Td>
                     <Input
+                      key={`${classId}-${semesterId}-${lessonId}-${row.student.id}-comment`}
                       defaultValue={o?.comment ?? ''}
                       placeholder="一句话反馈"
                       className="py-1 text-xs"

@@ -234,6 +234,15 @@ export async function saveTest(input: {
   unit: string;
   testedAt: string;
 }): Promise<void> {
+  const limits: Record<string, [number, number]> = {
+    '50米': [3, 60], '耐力': [60, 3600], '立定跳远': [20, 400],
+    '引体向上': [0, 100], '仰卧起坐': [0, 200], '坐位体前屈': [-50, 60],
+    '肺活量': [100, 10000], '身高': [50, 250], '体重': [10, 300],
+  };
+  const range = limits[input.item];
+  if (!Number.isFinite(input.value) || (range && (input.value < range[0] || input.value > range[1]))) {
+    throw new Error(`${input.item}成绩超出可录入范围${range ? `（${range[0]}–${range[1]} ${input.unit}）` : ''}，请检查单位和数值。`);
+  }
   const batchId = batchIdOf(input.semesterId);
   const existing = await db.fitnessTests
     .where('studentId')

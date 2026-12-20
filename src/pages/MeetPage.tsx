@@ -767,20 +767,20 @@ export default function MeetPage() {
                           <details className="group relative">
                             <summary className="cursor-pointer rounded px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50">设置</summary>
                             <div className="absolute right-0 z-10 mt-1 w-56 space-y-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                              <Button variant="secondary" className="w-full justify-center" onClick={() => openScheduleSettings(e)}>
+                              <Button variant="secondary" className="w-full justify-center" onClick={(ev) => { openScheduleSettings(e); ev.currentTarget.closest('details')?.removeAttribute('open'); }}>
                                 设置时间与场地
                               </Button>
                               <label className="block text-[11px] text-slate-500">每班限报
-                                <Input type="number" min={1} defaultValue={e.limitPerClass ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerClass: Number(ev.target.value) || undefined })} />
+                                <Input key={`${e.id}-class-limit`} type="number" min={1} defaultValue={e.limitPerClass ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerClass: Number(ev.target.value) || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">每人限报
-                                <Input type="number" min={1} defaultValue={e.limitPerPerson ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerPerson: Number(ev.target.value) || undefined })} />
+                                <Input key={`${e.id}-person-limit`} type="number" min={1} defaultValue={e.limitPerPerson ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerPerson: Number(ev.target.value) || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">校记录
-                                <Input defaultValue={e.record ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { record: ev.target.value.trim() || undefined })} />
+                                <Input key={`${e.id}-record`} defaultValue={e.record ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { record: ev.target.value.trim() || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">国家二级达标
-                                <Input defaultValue={e.level2 ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { level2: ev.target.value.trim() || undefined })} />
+                                <Input key={`${e.id}-level2`} defaultValue={e.level2 ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { level2: ev.target.value.trim() || undefined })} />
                               </label>
                               <Button variant="danger" className="w-full justify-center" onClick={() => {
                                 if (confirm(`删除项目「${e.name}」（${e.group}）及其报名、成绩？`)) void deleteEvent(e.id!);
@@ -824,7 +824,7 @@ export default function MeetPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setPresetOpen(false)}>取消</Button>
-            <Button onClick={() => void seedPresets()}>添加 12 个项目</Button>
+            <Button onClick={() => void seedPresets()}>添加 11 个项目</Button>
           </>
         }
       >
@@ -840,7 +840,7 @@ export default function MeetPage() {
             </Select>
           </Field>
         </div>
-        <p className="mt-3 text-xs text-slate-500">包括短跑、中长跑、接力、跳高、跳远、实心球和跳绳；限报默认每班 3 人、每人 2 项。</p>
+        <p className="mt-3 text-xs text-slate-500">包括短跑、中长跑、接力、跳高、跳远和实心球；限报默认每班 3 人、每人 2 项。</p>
       </Modal>
 
       <Modal
@@ -1297,8 +1297,9 @@ function ResultsPanel({
                     <Td className="font-medium text-slate-900">{r.student?.name ?? '—'}</Td>
                     {event?.eventType === 'field-distance' ? <>
                       {[0, 1, 2].map((attemptIndex) => <Td key={attemptIndex}>
-                        <Input type="number" step="0.01" min={0} defaultValue={res?.attempts?.[attemptIndex] ?? ''} aria-label={`${r.student?.name ?? '学生'}试次${attemptIndex + 1}`} className="w-20 py-1 text-sm" onBlur={(e) => {
+                        <Input key={`${eventId}-${r.entry.studentId}-attempt-${attemptIndex}`} type="number" step="0.01" min={0} defaultValue={res?.attempts?.[attemptIndex] ?? ''} aria-label={`${r.student?.name ?? '学生'}试次${attemptIndex + 1}`} className="w-20 py-1 text-sm" onBlur={(e) => {
                           if (!event) return;
+                          if (e.target.value.trim() === (res?.attempts?.[attemptIndex] ?? '')) return;
                           const attempts = [...(res?.attempts ?? ['', '', ''])];
                           attempts[attemptIndex] = e.target.value.trim();
                           void saveResult({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
@@ -1307,15 +1308,18 @@ function ResultsPanel({
                       <Td className="font-medium">{res?.result ?? '—'}</Td>
                     </> : <Td>
                       <Input
+                        key={`${eventId}-${round}-${r.entry.studentId}-result`}
                         defaultValue={round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? ''}
                         placeholder="13.52 / 4.20 / 7"
                         className="w-32 py-1 text-sm"
                         onBlur={(e) => {
                           if (!event) return;
+                          const value = e.target.value.trim();
+                          if (value === (round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? '')) return;
                           void saveResult({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
-                            result: e.target.value.trim() || undefined,
+                            result: value || undefined,
                             attempts: round === 'final' ? res?.attempts : undefined,
                             rank: round === 'prelim' ? res?.qualifyingRank : res?.rank,
                             round,
@@ -1326,6 +1330,7 @@ function ResultsPanel({
                     </Td>}
                     <Td>
                       <Input
+                        key={`${eventId}-${round}-${r.entry.studentId}-rank`}
                         type="number"
                         min={1}
                         max={8}
@@ -1335,6 +1340,7 @@ function ResultsPanel({
                         onBlur={(e) => {
                           if (!event) return;
                           const raw = e.target.value.trim();
+                          if (raw === String((round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? '')) return;
                           void saveResult({
                             eventId: eventId!,
                             studentId: r.entry.studentId,

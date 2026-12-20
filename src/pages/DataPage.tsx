@@ -10,7 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { db } from '../db/db';
-import { APP_KEY, clearAll, exportAll, importAll } from '../db/repos';
+import { clearAll, exportAll, importAll, validateBackup } from '../db/repos';
 import type { BackupFile } from '../db/repos';
 import { generateDemoData } from '../db/seed';
 import {
@@ -91,10 +91,7 @@ export default function DataPage() {
   async function handleImportFile(file: File) {
     try {
       const text = await file.text();
-      const data = JSON.parse(text) as BackupFile;
-      if (!data || data.app !== APP_KEY || !data.tables) {
-        throw new Error('不是本应用导出的备份文件');
-      }
+      const data = validateBackup(JSON.parse(text));
       const rows = Object.values(data.tables);
       setPendingImport({
         data,
@@ -103,7 +100,7 @@ export default function DataPage() {
         totalRows: rows.reduce((n, r) => n + (Array.isArray(r) ? r.length : 0), 0),
       });
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof Error ? e.message : '导入失败' });
+      setMessage({ tone: 'error', text: e instanceof SyntaxError ? '备份文件不是有效的 JSON，请检查文件后重试。' : e instanceof Error ? e.message : '导入失败' });
       if (fileRef.current) fileRef.current.value = '';
     }
   }
@@ -116,7 +113,8 @@ export default function DataPage() {
       setPendingImport(null);
       setMessage({ tone: 'success', text: '数据已恢复，页面上的统计会自动刷新。' });
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof Error ? e.message : '导入失败' });
+      setPendingImport(null);
+      setMessage({ tone: 'error', text: `导入失败：${e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message : '备份中有无效数据，请检查文件格式。原有数据已保留。'}` });
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -136,7 +134,8 @@ export default function DataPage() {
         text: `已生成示例数据：${res.classCount} 个班，${res.studentCount} 名学生。`,
       });
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof Error ? e.message : '生成失败' });
+      setSeedOpen(false);
+      setMessage({ tone: 'error', text: `生成示例数据失败：${e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message : '请检查数据后重试。'}` });
     } finally {
       setBusy(false);
     }

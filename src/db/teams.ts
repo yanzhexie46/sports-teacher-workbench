@@ -113,6 +113,9 @@ export async function listPlans(teamId: number): Promise<TrainingPlan[]> {
 
 export async function addPlan(input: Omit<TrainingPlan, 'id'>) {
   if (!input.content.trim()) return { ok: false as const, message: '请填写训练内容' };
+  if (!Number.isSafeInteger(input.weekNo) || input.weekNo < 1) return { ok: false as const, message: '周次须为正整数' };
+  const duplicate = await db.trainingPlans.where('teamId').equals(input.teamId).filter((plan) => plan.phase === input.phase && plan.weekNo === input.weekNo).first();
+  if (duplicate) return { ok: false as const, message: '该阶段的这一周已有训练计划' };
   const id = await db.trainingPlans.add({ ...input, content: input.content.trim() });
   return { ok: true as const, id };
 }
@@ -153,6 +156,7 @@ export async function saveLog(input: {
     await db.trainingLogs.update(existing.id, input);
     return;
   }
+  if (!input.attendance && input.completion === undefined && input.rpe === undefined && input.duration === undefined && !input.note?.trim()) return;
   await db.trainingLogs.add(input);
 }
 
@@ -180,7 +184,7 @@ export async function athleteStats(teamId: number): Promise<AthleteStat[]> {
   const rows = await listAthletes(teamId);
   const logs = await db.trainingLogs.where('teamId').equals(teamId).toArray();
   return rows.map(({ athlete, student, cls }) => {
-    const mine = logs.filter((l) => l.athleteId === athlete.id);
+    const mine = logs.filter((l) => l.athleteId === athlete.id && l.attendance);
     const present = mine.filter((l) => l.attendance === '出勤').length;
     const leave = mine.filter((l) => l.attendance === '请假').length;
     const absent = mine.filter((l) => l.attendance === '缺席').length;

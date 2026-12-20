@@ -202,6 +202,7 @@ export default function ProgressBoard({
               >
                 {weekdayLabel(s.weekday)} · 第 {s.period} 节
                 <Input
+                  key={`${classId}-${semesterId}-${s.id}-venue`}
                   aria-label={`${weekdayLabel(s.weekday)}第${s.period}节场地`}
                   defaultValue={s.venue ?? ''}
                   placeholder="场地"
@@ -395,6 +396,7 @@ export default function ProgressBoard({
                     <Td>
                       <div className="flex items-center gap-2">
                         <Input
+                          key={`${classId}-${semesterId}-${l.id}-achievement`}
                           type="number"
                           min={0}
                           max={100}
@@ -436,6 +438,7 @@ export default function ProgressBoard({
                     </Td>
                     <Td>
                       <Input
+                        key={`${classId}-${semesterId}-${l.id}-note`}
                         defaultValue={l.note ?? ''}
                         placeholder="例如：雨天改室内、内容压缩"
                         className="py-1 text-xs"

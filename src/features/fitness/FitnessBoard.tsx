@@ -34,6 +34,7 @@ const LEVELS: Level[] = ['优秀', '良好', '及格', '不及格'];
 export default function FitnessBoard({ classId, semesterId }: { classId: number; semesterId: number }) {
   const [item, setItem] = useState<string>('50米');
   const [stdOpen, setStdOpen] = useState(false);
+  const [inputError, setInputError] = useState('');
 
   const cls = useLiveQuery(() => db.classes.get(classId), [classId]);
   const roster = useLiveQuery(() => listStudentsOfClass(classId), [classId]);
@@ -122,7 +123,7 @@ export default function FitnessBoard({ classId, semesterId }: { classId: number;
       '序号',
       '姓名',
       '性别',
-      ...items.map((it) => `${itemLabel(it.key, '男').replace(/（.*/, '')}（${itemUnit(it.key)}）`),
+      ...items.map((it) => `${it.key === '耐力' ? '耐力（800/1000 米）' : it.key}（${itemUnit(it.key)}）`),
       'BMI',
     ];
     const matrix = rows.map((r) => {
@@ -140,18 +141,20 @@ export default function FitnessBoard({ classId, semesterId }: { classId: number;
     });
 
     const detailHead = ['序号', '姓名', '性别', '项目', '成绩', '单位', '等级', '测试日期'];
-    const nameOf = new Map(rows.map((r) => [r.student.id!, r.student]));
+    const nameOf = new Map(rows.map((r) => [r.student.id!, r]));
     const detail = (data?.mine ?? [])
       .slice()
       .sort((a, b) => a.studentId - b.studentId || a.item.localeCompare(b.item))
       .map((t) => {
-        const s = nameOf.get(t.studentId);
-        if (!s) return null;
+        const row = nameOf.get(t.studentId);
+        if (!row) return null;
+        const s = row.student;
         const body = BODY_ITEMS.find((b) => b.key === t.item);
         const lv = body
           ? ''
           : levelOf(t.item, t.value, data?.th.get(`${t.item}|${s.gender}`)) ?? '';
         return [
+          row.enrollment.classNo,
           s.name,
           s.gender,
           t.item,
@@ -289,6 +292,7 @@ export default function FitnessBoard({ classId, semesterId }: { classId: number;
             {item === '仰卧起坐' ? ' · 1 分钟完成次数' : ''}
           </span>
         </div>
+        {inputError ? <p role="alert" className="px-5 py-2 text-sm text-rose-700">{inputError}</p> : null}
         <Table>
           <thead>
             <tr>
@@ -316,28 +320,29 @@ export default function FitnessBoard({ classId, semesterId }: { classId: number;
                   <Td>
                     <div className="w-32">
                       <Input
+                        key={`${classId}-${semesterId}-${item}-${r.student.id}`}
                         type="number"
                         step="0.1"
                         defaultValue={value ?? ''}
                         placeholder="—"
                         className="py-1 text-sm"
-                        onBlur={(e) => {
+                        onBlur={async (e) => {
                           const raw = e.target.value.trim();
                           if (raw === '') {
                             if (value !== undefined) void removeTest(semesterId, r.student.id!, item);
                             return;
                           }
                           const num = Number(raw);
-                          if (!Number.isFinite(num)) return;
+                          if (!Number.isFinite(num)) { setInputError('请输入有效数值。'); return; }
                           if (num === value) return;
-                          void saveTest({
+                          try { await saveTest({
                             semesterId,
                             studentId: r.student.id!,
                             item,
                             value: num,
                             unit,
                             testedAt: todayISO(),
-                          });
+                          }); setInputError(''); } catch (error) { setInputError(error instanceof Error ? error.message : '成绩保存失败。'); }
                         }}
                       />
                     </div>
