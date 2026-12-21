@@ -1,5 +1,7 @@
 import { ScoringPanel } from '../features/meets/ScoringPanel';
 import { CopyEventsPanel } from '../features/meets/CopyEventsPanel';
+import { MeetMatrixPanel } from '../features/meets/MeetMatrixPanel';
+import { schedulesOverlap } from '../db/meetSchedule';
 import { scoringSummary } from '../db/meetScoring';
 import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
 import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
@@ -46,6 +48,7 @@ const TABS = [
   { key: 'events', label: '1 · 项目' },
   { key: 'entries', label: '2 · 报名与编排' },
   { key: 'results', label: '3 · 成绩' },
+  { key: 'matrix', label: '兼项矩阵' },
 ] as const;
 
 type SheetEntry = EntryRow & { student: Student };
@@ -55,8 +58,7 @@ function hasEventTime(event: MeetEvent): boolean {
 }
 
 function eventTimesOverlap(a: MeetEvent, b: MeetEvent): boolean {
-  return hasEventTime(a) && hasEventTime(b) && a.eventDate === b.eventDate &&
-    a.startTime! < b.endTime! && b.startTime! < a.endTime!;
+  return schedulesOverlap(a,b);
 }
 
 async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEvent, studentId: number): Promise<string[]> {
@@ -653,7 +655,7 @@ export default function MeetPage() {
             </div>
           </Card>
 
-          <div className="mb-4 flex gap-1 border-b border-slate-200">
+          <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -662,8 +664,8 @@ export default function MeetPage() {
                 onClick={() => setTab(t.key)}
                 className={
                   tab === t.key
-                    ? 'border-b-2 border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600'
-                    : 'border-b-2 border-transparent px-4 py-2 text-sm text-slate-500 hover:text-slate-800'
+                    ? 'shrink-0 whitespace-nowrap border-b-2 border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600'
+                    : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-2 text-sm text-slate-500 hover:text-slate-800'
                 }
               >
                 {t.label}
@@ -680,7 +682,7 @@ export default function MeetPage() {
                   ? '录入成绩与名次后，积分和团体分会自动计算。'
                   : tab === 'entries'
                     ? '选择项目、班级和学生；报名后可自动安排组次与道次。已安排时段会提示撞项。'
-                    : '先从常见项目开始，也可按需要添加单个项目。'
+                    : tab === 'matrix' ? '查看共同运动员、安排避让，并核对具体时段冲突。' : '先从常见项目开始，也可按需要添加单个项目。'
                 }
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -811,6 +813,7 @@ export default function MeetPage() {
             </Card></>
           ) : null}
 
+          {tab === 'matrix' ? <MeetMatrixPanel key={`matrix-${activeMeetId}`} meetId={activeMeetId!} /> : null}
           {tab === 'entries' ? (
             <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} defaultVenue={meet?.venue ?? ''} />
           ) : null}
