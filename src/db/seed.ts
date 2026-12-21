@@ -36,11 +36,15 @@ export interface SeedOptions {
 
 /**
  * 生成示例数据：默认 4 个班 × 45 人 = 180 人，分布在三个年级。
- * 要求库中还没有学年数据，避免和真实数据混在一起。
+ * 仅空库允许生成；一个事务保证失败时回滚，重复请求不会混入已有数据。
  */
 export async function generateDemoData({ classCount = 4, size = 45 }: SeedOptions = {}) {
-  if ((await db.years.count()) > 0) {
-    throw new Error('已有学年数据，请先清空或使用新的数据库');
+  if (!Number.isSafeInteger(classCount) || classCount < 1 || classCount > 30 || !Number.isSafeInteger(size) || size < 1 || size > 100) {
+    throw new Error('示例班级数须为 1–30，班级人数须为 1–100 的整数');
+  }
+  return db.transaction('rw', db.tables, async () => {
+  if ((await Promise.all(db.tables.map((table) => table.count()))).some((count) => count > 0)) {
+    throw new Error('已有数据，不能混入示例数据；请使用空的浏览器环境体验');
   }
 
   const startYear = new Date().getFullYear();
@@ -102,5 +106,6 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
   }
 
   return { yearId, classCount, studentCount };
+  });
 }
 

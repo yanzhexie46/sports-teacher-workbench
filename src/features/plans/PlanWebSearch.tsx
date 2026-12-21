@@ -4,6 +4,7 @@ import { Button, Card, Field, Input, Notice, Select, Table, Td, Th, Textarea } f
 import { createPlan } from '../../db/plans';
 import { collectFromWeb } from '../../db/planCollect';
 import { PLAN_SPORTS } from '../../db/plans';
+import { isDemo } from '../../lib/environment';
 
 type Hit = { title: string; url: string; snippet?: string; source?: string };
 
@@ -33,6 +34,8 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
   // 文库类站点要登录才看得到正文，默认挡掉，避免点进去只剩标题
   const LIB_SITES = /wenku\.baidu|book118|doc88|docin|renrendoc|360doc|mbalib/;
   const shown = hideLib ? hits.filter((h) => !LIB_SITES.test(h.url)) : hits;
+  const unavailable = isDemo && !workerUrl.trim();
+  const demoHint = '在线演示未提供联网检索服务。你可以手动粘贴教案正文，或配置自己的 HTTPS Worker 地址。';
 
   useEffect(() => {
     setWorkerUrl(localStorage.getItem(WORKER_KEY) ?? '');
@@ -40,7 +43,7 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
 
   async function saveWorker() {
     localStorage.setItem(WORKER_KEY, workerUrl.trim().replace(/\/$/, ''));
-    setMsg(workerUrl.trim() ? 'Worker 地址已保存在本机浏览器' : '已清空 Worker 地址，联网检索会不可用');
+    setMsg(workerUrl.trim() ? 'Worker 地址已保存在本机浏览器' : isDemo ? demoHint : '已清空 Worker 地址，继续使用本机代理');
     setErr('');
   }
 
@@ -50,6 +53,7 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
   }
 
   async function search() {
+    if (unavailable) { setMsg(demoHint); return; }
     if (!q.trim()) return;
     const base = apiBase();
     setLoading(true);
@@ -71,6 +75,7 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
   }
 
   async function previewHit(hit: Hit) {
+    if (unavailable) { setMsg(demoHint); return; }
     const base = apiBase();
     setErr('');
     setMsg('');
@@ -135,13 +140,13 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
       <Card className="p-5">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
           <Server size={16} className="text-indigo-600" />
-          联网检索（默认走本机代理，不填地址也能用）
+          {isDemo ? '联网检索（可配置自己的服务）' : '联网检索（默认走本机代理，不填地址也能用）'}
         </div>
         <p className="mt-1 text-sm text-slate-500">
-          默认用工作台自带的本机代理（Vite dev server 的 /api，搜狗/360 检索），不用注册、不用部署；想换线上代理再填 Worker 地址，地址只存在本机浏览器里。
+          {isDemo ? demoHint : '默认用工作台自带的本机代理（Vite dev server 的 /api，搜狗/360 检索），不用注册、不用部署；想换线上代理再填 Worker 地址，地址只存在本机浏览器里。'}
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="Worker 地址（留空 = 用本机代理）" className="min-w-[320px] flex-1">
+          <Field label={isDemo ? 'Worker 地址（可选，留空使用手动粘贴）' : 'Worker 地址（留空 = 用本机代理）'} className="w-full min-w-0 flex-1 sm:min-w-[320px]">
             <Input
               value={workerUrl}
               onChange={(e) => setWorkerUrl(e.target.value)}
@@ -153,7 +158,7 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
           </Button>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Field label="搜索关键词" className="min-w-[320px] flex-1">
+          <Field label="搜索关键词" className="w-full min-w-0 flex-1 sm:min-w-[320px]">
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -163,7 +168,7 @@ export default function PlanWebSearch({ onImported }: { onImported: (planId: num
               }}
             />
           </Field>
-          <Button onClick={() => void search()} disabled={loading}>
+          <Button onClick={() => void search()} disabled={loading || unavailable}>
             <Search size={16} />
             {loading ? '搜索中…' : '搜索'}
           </Button>

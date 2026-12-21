@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 // 本机搜索/抓正文代理（见 proxy/server.mjs），让「联网参考」不依赖 Cloudflare Worker
 import { handleApi } from './proxy/server.mjs';
@@ -17,7 +17,11 @@ function localSearchProxy(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const demo = mode === 'github-pages' || loadEnv(mode, '.', 'GITHUB_PAGES').GITHUB_PAGES === 'true';
+  return {
+  base: demo ? '/sports-teacher-workbench/' : '/',
+  define: { 'import.meta.env.VITE_DEMO': JSON.stringify(demo ? 'true' : 'false') },
   plugins: [react(), localSearchProxy()],
   server: {
     port: 5173,
@@ -26,5 +30,6 @@ export default defineConfig({
       ignored: ['**/.*.tmpdir/**', '**/*.tmp', '**/docs/**', '**/*.md'],
     },
   },
+  };
 });
 

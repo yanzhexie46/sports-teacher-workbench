@@ -3,10 +3,12 @@
   "private": true,
   "license": "MIT",
   "version": "0.1.0",
+  "packageManager": "pnpm@9.15.9",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode github-pages",
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
