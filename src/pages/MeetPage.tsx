@@ -1,4 +1,5 @@
 import { ScoringPanel } from '../features/meets/ScoringPanel';
+import { CopyEventsPanel } from '../features/meets/CopyEventsPanel';
 import { scoringSummary } from '../db/meetScoring';
 import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
 import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
@@ -711,6 +712,7 @@ export default function MeetPage() {
 
           {tab === 'events' ? (
             <><ScoringPanel key={activeMeetId} meetId={activeMeetId!} events={events ?? []} />
+            <CopyEventsPanel key={`copy-${activeMeetId}`} meetId={activeMeetId!} events={events ?? []} />
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
