@@ -222,6 +222,9 @@ export interface MeetEvent {
   rounds?: 'single' | 'prelim-final';
   /** 远度田赛每名运动员的试投/试跳次数 */
   attempts?: number;
+  pointsTable?: number[];
+  placesAwarded?: number;
+  teamMultiplier?: 1 | 2 | 3;
   group: string;
   /** 参赛年级：项目按年级分开比赛（七年级只跟七年级比） */
   grade?: number;

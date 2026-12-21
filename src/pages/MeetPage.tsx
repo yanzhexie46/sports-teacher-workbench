@@ -1,3 +1,5 @@
+import { ScoringPanel } from '../features/meets/ScoringPanel';
+import { scoringSummary } from '../db/meetScoring';
 import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
 import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
 import { loadEntryContext } from '../db/meetEntryContext';
@@ -708,6 +710,7 @@ export default function MeetPage() {
           ) : null}
 
           {tab === 'events' ? (
+            <><ScoringPanel key={activeMeetId} meetId={activeMeetId!} events={events ?? []} />
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -765,6 +768,7 @@ export default function MeetPage() {
                       <tr key={e.id} className="hover:bg-slate-50/70">
                         <Td className="font-medium text-slate-900">
                           {e.name}
+                          <span className="mt-1 block text-[10px] font-normal text-slate-500">{scoringSummary(e)}</span>
                           {e.eventDate ? <div className="mt-0.5 text-xs font-normal text-slate-500">{e.eventDate}{hasEventTime(e) ? ` · ${e.startTime}–${e.endTime}` : ''} · {e.venue || meet?.venue || '场地未填'}</div> : null}
                         </Td>
                         <Td className="text-slate-500">{entryCounts?.get(e.id!) ?? 0}</Td>
@@ -802,7 +806,7 @@ export default function MeetPage() {
                   ))}
                 </div>
               )}
-            </Card>
+            </Card></>
           ) : null}
 
           {tab === 'entries' ? (
@@ -1240,6 +1244,8 @@ function ResultsPanel({
 }) {
   const [round, setRound] = useState<'prelim' | 'final'>('final');
   const [roundMessage, setRoundMessage] = useState('');
+  const [resultError,setResultError] = useState('');
+  async function saveScore(input: Parameters<typeof saveResult>[0]) { try { await saveResult(input);setResultError(''); } catch (e) { setResultError(e instanceof Error ? e.message : '成绩保存失败'); } }
   const rows = useLiveQuery(
     async () => (eventId ? entriesOfEvent(eventId) : []),
     [eventId],
@@ -1281,7 +1287,8 @@ function ResultsPanel({
             {round === 'prelim' ? <Button variant="secondary" onClick={async () => { const count = await advanceToFinal(eventId!, 2, 2); setRoundMessage(`已按每组前 2 名 + 最快 2 名标记 ${count} 名晋级者；请核对后安排决赛。`); }}>自动标记晋级</Button> : null}
           </> : null}
         </div>
-        <p className="mt-2 text-xs text-slate-400">{round === 'prelim' ? '预赛录入后可按每组前二名及最快成绩自动标记晋级者；预赛不计团体分。' : '决赛名次填 1–8，积分按 9/7/6/5/4/3/2/1 自动计算。'}</p>
+        <p className="mt-2 text-xs text-slate-400">{round === 'prelim' ? '预赛录入后可按每组前二名及最快成绩自动标记晋级者；预赛不计团体分。' : `决赛按项目设置计算：${scoringSummary(event ?? {})}；预赛晋级与计分名额分开。`}</p>
+        {resultError ? <p role="alert" className="mt-2 text-sm text-rose-700">{resultError}</p> : null}
         {roundMessage ? <p role="status" className="mt-2 text-xs text-indigo-700">{roundMessage}</p> : null}
       </Card>
 
@@ -1318,7 +1325,7 @@ function ResultsPanel({
                           if (e.target.value.trim() === (res?.attempts?.[attemptIndex] ?? '')) return;
                           const attempts = [...(res?.attempts ?? ['', '', ''])];
                           attempts[attemptIndex] = e.target.value.trim();
-                          void saveResult({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
+                          void saveScore({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
                         }} />
                       </Td>)}
                       <Td className="font-medium">{res?.result ?? '—'}</Td>
@@ -1332,7 +1339,7 @@ function ResultsPanel({
                           if (!event) return;
                           const value = e.target.value.trim();
                           if (value === (round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? '')) return;
-                          void saveResult({
+                          void saveScore({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
                             result: value || undefined,
@@ -1349,7 +1356,7 @@ function ResultsPanel({
                         key={`${eventId}-${round}-${r.entry.studentId}-rank`}
                         type="number"
                         min={1}
-                        max={8}
+                        step={1}
                         defaultValue={(round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? ''}
                         placeholder="—"
                         className="w-20 py-1 text-sm"
@@ -1357,7 +1364,7 @@ function ResultsPanel({
                           if (!event) return;
                           const raw = e.target.value.trim();
                           if (raw === String((round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? '')) return;
-                          void saveResult({
+                          void saveScore({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
                             result: round === 'prelim' ? res?.qualifyingResult : res?.result,
@@ -1371,6 +1378,7 @@ function ResultsPanel({
                     </Td>
                     <Td>
                       <span className="font-medium text-slate-800">{round === 'prelim' ? (res?.qualified ? <Badge tone="green">已晋级</Badge> : res?.qualifyingRank ? '待定' : '—') : res?.points ?? '—'}</span>
+                      {round === 'final' && (event?.teamMultiplier ?? 1) > 1 ? <span className="ml-1 text-xs text-indigo-600">项目 ×{event?.teamMultiplier}</span> : null}
                       {(res?.multiplier ?? 1) > 1 ? (
                         <span className="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-600">
                           ×2

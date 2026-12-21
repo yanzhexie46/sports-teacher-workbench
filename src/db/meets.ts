@@ -1,18 +1,10 @@
+import { NINE_POINTS, scoreFor, validateScoring } from './meetScoring';
 import { entryMemberIds, validateEntry, type EntryCandidate, type EntryValidation } from './meetRules';
 import { loadEntryContext } from './meetEntryContext';
 import { db } from './db';
 import type { ClassRecord, Entry, Meet, MeetEvent, ResultRecord, SchoolRecord, Student } from './types';
 
-export const POINTS_BY_RANK: Record<number, number> = {
-  1: 9,
-  2: 7,
-  3: 6,
-  4: 5,
-  5: 4,
-  6: 3,
-  7: 2,
-  8: 1,
-};
+export const POINTS_BY_RANK: Record<number,number> = Object.fromEntries(NINE_POINTS.map((value,index) => [index + 1,value]));
 
 export function listMeets() {
   return db.meets.toArray();
@@ -51,15 +43,14 @@ export async function addEvent(input: Omit<MeetEvent, 'id'>): Promise<number> {
 
 /** 改项目设置（记录、达标、限额等）；改了记录/达标后，已有成绩需要重算积分 */
 export async function updateEvent(eventId: number, patch: Partial<MeetEvent>): Promise<void> {
-  await db.meetEvents.update(eventId, patch);
-  if ('record' in patch || 'level2' in patch || 'direction' in patch) {
-    await recalcEventPoints(eventId);
-  }
-  // 项目里改了校记录 → 同步写进校记录榜，避免两处各说各话
-  if ('record' in patch) {
-    const event = await db.meetEvents.get(eventId);
-    if (event) await syncRecordFromEvent(event);
-  }
+  await db.transaction('rw', db.meetEvents, db.results, db.records, async () => {
+    const current = await db.meetEvents.get(eventId);
+    if (!current) throw new Error('项目不存在');
+    validateScoring({...current,...patch});
+    await db.meetEvents.update(eventId, patch);
+    if (['record','level2','direction','pointsTable','placesAwarded','teamMultiplier'].some((key) => key in patch)) await recalcEventPoints(eventId);
+    if ('record' in patch) await syncRecordFromEvent({...current,...patch});
+  });
 }
 
 /** 重新判定某项目所有成绩的双倍标记与积分 */
@@ -69,13 +60,14 @@ export async function recalcEventPoints(eventId: number): Promise<void> {
   const rows = await db.results.where('eventId').equals(eventId).toArray();
   for (const r of rows) {
     const bonus = judgeBonus(event, r.result);
-    const base = r.rank ? POINTS_BY_RANK[r.rank] ?? 0 : r.basePoints ?? 0;
+    const ranked = Number.isSafeInteger(r.rank) && r.rank! > 0;
+    const score = scoreFor(event,ranked ? r.rank : undefined,bonus.multiplier);
     await db.results.update(r.id!, {
       recordBonus: bonus.recordBonus,
       levelBonus: bonus.levelBonus,
       multiplier: bonus.multiplier,
-      basePoints: r.rank ? base : r.basePoints,
-      points: r.rank ? base * bonus.multiplier : r.points,
+      basePoints: ranked ? score.basePoints : r.basePoints,
+      points: ranked ? score.points : r.points,
     });
   }
 }
@@ -281,6 +273,10 @@ export async function saveResult(input: {
   round?: 'prelim' | 'final';
   event: MeetEvent;
 }): Promise<BonusJudgement> {
+  const currentEvent = await db.meetEvents.get(input.eventId);
+  if (!currentEvent) throw new Error('项目不存在');
+  validateScoring(currentEvent);
+  scoreFor(currentEvent,input.rank);
   if (input.round === 'prelim') {
     const hit = await db.results.where('eventId').equals(input.eventId).filter((row) => row.studentId === input.studentId).first();
     const patch = { qualifyingResult: input.result, qualifyingRank: input.rank, qualified: false };
@@ -290,20 +286,19 @@ export async function saveResult(input: {
   }
   const attempts = input.attempts?.map((mark) => mark.trim());
   const marks = (attempts ?? []).map((mark) => ({ mark, value: parseMark(mark) })).filter((item): item is { mark: string; value: number } => item.value !== undefined);
-  const bestAttempt = marks.sort((a, b) => directionOf(input.event) === 'lower' ? a.value - b.value : b.value - a.value)[0]?.mark;
+  const bestAttempt = marks.sort((a, b) => directionOf(currentEvent) === 'lower' ? a.value - b.value : b.value - a.value)[0]?.mark;
   const result = bestAttempt ?? input.result;
-  const base = input.rank ? POINTS_BY_RANK[input.rank] ?? 0 : 0;
-  const bonus = judgeBonus(input.event, result);
-  const points = input.rank ? base * bonus.multiplier : undefined;
+  const bonus = judgeBonus(currentEvent, result);
+  const score = scoreFor(currentEvent,input.rank,bonus.multiplier);
   const patch = {
     result,
     attempts,
     rank: input.rank,
-    basePoints: input.rank ? base : undefined,
+    basePoints: score.basePoints,
     recordBonus: bonus.recordBonus,
     levelBonus: bonus.levelBonus,
     multiplier: bonus.multiplier,
-    points,
+    points: score.points,
   };
   const hit = await db.results.where('eventId').equals(input.eventId).filter((r) => r.studentId === input.studentId).first();
   if (hit?.id) {
@@ -521,14 +516,17 @@ export async function meetHistoryOfStudent(studentId: number): Promise<StudentMe
   const eventIds = events.map((e) => e.id!);
   const entries = await db.entries.where('eventId').anyOf(eventIds).toArray();
   const results = await db.results.where('eventId').anyOf(eventIds).toArray();
+  const eventMap = new Map(events.map((event) => [event.id!,event]));
   const classOf = new Map(entries.map((e) => [`${e.eventId}|${e.studentId}`, e.classId]));
   const scores = new Map<number, { points: number; golds: number }>();
   results.forEach((r) => {
     const classId = classOf.get(`${r.eventId}|${r.studentId}`);
     if (!classId) return;
     const cur = scores.get(classId) ?? { points: 0, golds: 0 };
-    cur.points += r.points ?? 0;
-    if (r.rank === 1) cur.golds += 1;
+    const event = eventMap.get(r.eventId)!;
+    const ranked = Number.isSafeInteger(r.rank) && r.rank! > 0;
+    cur.points += ranked ? scoreFor(event,r.rank,judgeBonus(event,r.result).multiplier).points ?? 0 : r.points ?? 0;
+    if (r.rank === 1 && (event.placesAwarded ?? event.pointsTable?.length ?? 8) > 0) cur.golds += 1;
     scores.set(classId, cur);
   });
   const classes = await db.classes.bulkGet([...scores.keys()]);
