@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useScopedQuery as useLiveQuery } from '../lib/useScopedQuery';
+import { SavedInput } from '../components/SavedInput';
 import { Flag, Medal, Plus, Trash2, Users } from 'lucide-react';
 import { db } from '../db/db';
 import type { EntryRow } from '../db/meets';
@@ -771,16 +772,16 @@ export default function MeetPage() {
                                 设置时间与场地
                               </Button>
                               <label className="block text-[11px] text-slate-500">每班限报
-                                <Input key={`${e.id}-class-limit`} type="number" min={1} defaultValue={e.limitPerClass ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerClass: Number(ev.target.value) || undefined })} />
+                                <SavedInput key={`${e.id}-class-limit`} type="number" min={1} defaultValue={e.limitPerClass ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerClass: Number(ev.target.value) || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">每人限报
-                                <Input key={`${e.id}-person-limit`} type="number" min={1} defaultValue={e.limitPerPerson ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerPerson: Number(ev.target.value) || undefined })} />
+                                <SavedInput key={`${e.id}-person-limit`} type="number" min={1} defaultValue={e.limitPerPerson ?? ''} className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { limitPerPerson: Number(ev.target.value) || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">校记录
-                                <Input key={`${e.id}-record`} defaultValue={e.record ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { record: ev.target.value.trim() || undefined })} />
+                                <SavedInput key={`${e.id}-record`} defaultValue={e.record ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { record: ev.target.value.trim() || undefined })} />
                               </label>
                               <label className="block text-[11px] text-slate-500">国家二级达标
-                                <Input key={`${e.id}-level2`} defaultValue={e.level2 ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { level2: ev.target.value.trim() || undefined })} />
+                                <SavedInput key={`${e.id}-level2`} defaultValue={e.level2 ?? ''} placeholder="成绩" className="mt-1 py-1 text-xs" onBlur={(ev) => void updateEvent(e.id!, { level2: ev.target.value.trim() || undefined })} />
                               </label>
                               <Button variant="danger" className="w-full justify-center" onClick={() => {
                                 if (confirm(`删除项目「${e.name}」（${e.group}）及其报名、成绩？`)) void deleteEvent(e.id!);
@@ -1297,7 +1298,7 @@ function ResultsPanel({
                     <Td className="font-medium text-slate-900">{r.student?.name ?? '—'}</Td>
                     {event?.eventType === 'field-distance' ? <>
                       {[0, 1, 2].map((attemptIndex) => <Td key={attemptIndex}>
-                        <Input key={`${eventId}-${r.entry.studentId}-attempt-${attemptIndex}`} type="number" step="0.01" min={0} defaultValue={res?.attempts?.[attemptIndex] ?? ''} aria-label={`${r.student?.name ?? '学生'}试次${attemptIndex + 1}`} className="w-20 py-1 text-sm" onBlur={(e) => {
+                        <SavedInput key={`${eventId}-${r.entry.studentId}-attempt-${attemptIndex}`} type="number" step="0.01" min={0} defaultValue={res?.attempts?.[attemptIndex] ?? ''} aria-label={`${r.student?.name ?? '学生'}试次${attemptIndex + 1}`} className="w-20 py-1 text-sm" onBlur={(e) => {
                           if (!event) return;
                           if (e.target.value.trim() === (res?.attempts?.[attemptIndex] ?? '')) return;
                           const attempts = [...(res?.attempts ?? ['', '', ''])];
@@ -1307,7 +1308,7 @@ function ResultsPanel({
                       </Td>)}
                       <Td className="font-medium">{res?.result ?? '—'}</Td>
                     </> : <Td>
-                      <Input
+                      <SavedInput
                         key={`${eventId}-${round}-${r.entry.studentId}-result`}
                         defaultValue={round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? ''}
                         placeholder="13.52 / 4.20 / 7"
@@ -1329,7 +1330,7 @@ function ResultsPanel({
                       />
                     </Td>}
                     <Td>
-                      <Input
+                      <SavedInput
                         key={`${eventId}-${round}-${r.entry.studentId}-rank`}
                         type="number"
                         min={1}

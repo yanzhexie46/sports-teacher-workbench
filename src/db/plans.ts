@@ -79,6 +79,7 @@ export async function getPlan(id: number): Promise<LessonPlan | undefined> {
 }
 
 export async function createPlan(input: Partial<LessonPlan> = {}): Promise<number> {
+  validateSegments(input.contentTable);
   const now = Date.now();
   return db.plans.add({
     title: input.title?.trim() || '未命名教案',
@@ -149,7 +150,12 @@ export function parseBlocks(text?: string): LessonSegment[] | undefined {
   return out.length ? out : undefined;
 }
 
+function validateSegments(segments?: LessonSegment[]) {
+  if (segments?.some((segment) => segment.minutes !== undefined && (!Number.isFinite(segment.minutes) || segment.minutes <= 0))) throw new Error('分段时长须大于 0 分钟');
+}
+
 export async function updatePlan(id: number, patch: Partial<LessonPlan>): Promise<void> {
+  validateSegments(patch.contentTable);
   await db.plans.update(id, { ...patch, updatedAt: Date.now() });
 }
 

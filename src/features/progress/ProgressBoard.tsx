@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useScopedQuery as useLiveQuery } from '../../lib/useScopedQuery';
+import { SavedInput } from '../../components/SavedInput';
 import { CalendarDays, CalendarPlus, ListChecks, Plus, Trash2, X } from 'lucide-react';
 import {
   LESSON_STATUSES,
@@ -201,7 +202,7 @@ export default function ProgressBoard({
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700"
               >
                 {weekdayLabel(s.weekday)} · 第 {s.period} 节
-                <Input
+                <SavedInput
                   key={`${classId}-${semesterId}-${s.id}-venue`}
                   aria-label={`${weekdayLabel(s.weekday)}第${s.period}节场地`}
                   defaultValue={s.venue ?? ''}
@@ -395,7 +396,7 @@ export default function ProgressBoard({
                     </Td>
                     <Td>
                       <div className="flex items-center gap-2">
-                        <Input
+                        <SavedInput
                           key={`${classId}-${semesterId}-${l.id}-achievement`}
                           type="number"
                           min={0}
@@ -437,7 +438,7 @@ export default function ProgressBoard({
                       })()}
                     </Td>
                     <Td>
-                      <Input
+                      <SavedInput
                         key={`${classId}-${semesterId}-${l.id}-note`}
                         defaultValue={l.note ?? ''}
                         placeholder="例如：雨天改室内、内容压缩"

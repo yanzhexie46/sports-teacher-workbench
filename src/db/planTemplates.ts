@@ -419,12 +419,12 @@ function methodPack(sport?: string): { teachingMethod: string; learningMethod: s
   );
 }
 
-/** 首次进入 / 再次点击「载入内置模板」：按标题 upsert，顺带把旧版本更新到课标版 */
+/** 首次进入 / 再次点击「载入内置模板」：只补充缺少的标题，保留所有已有教案和模板 */
 export async function loadTemplates(): Promise<{ added: number; updated: number }> {
   const { db } = await import('./db');
   const { parseBlocks } = await import('./plans');
   const existing = await db.plans.toArray();
-  const byTitle = new Map(existing.map((p) => [p.title, p]));
+  const existingTitles = new Set(existing.map((p) => p.title));
   let added = 0;
   let updated = 0;
   for (const t of PLAN_TEMPLATES) {
@@ -438,11 +438,8 @@ export async function loadTemplates(): Promise<{ added: number; updated: number 
       source: '本地' as const,
       updatedAt: Date.now(),
     };
-    const hit = byTitle.get(t.title);
-    if (hit) {
-      await db.plans.update(hit.id!, row as never);
-      updated += 1;
-    } else {
+    // Existing plans and templates may contain teacher edits; never overwrite on load.
+    if (!existingTitles.has(t.title)) {
       await db.plans.add({ ...row, createdAt: Date.now() } as never);
       added += 1;
     }

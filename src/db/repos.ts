@@ -27,23 +27,25 @@ export async function getCurrentSemester() {
 }
 
 export async function createYear(name = schoolYearName(), startYear = Number(name.slice(0, 4))) {
+  name = name.trim();
+  if (!name) throw new Error('学年名称不能为空');
+  if (await db.years.filter((year) => year.name.trim() === name).first()) throw new Error('已存在同名学年，请勿重复创建');
   const { startDate, endDate } = schoolYearRange(startYear);
   const id = await db.years.add({ name, startDate, endDate, isCurrent: false, createdAt: Date.now() });
-  const current = guessSemesterName();
   await db.semesters.bulkAdd([
     {
       yearId: id,
       name: '上学期',
       startDate: `${startYear}-09-01`,
       endDate: `${startYear + 1}-01-31`,
-      isCurrent: current === '上学期',
+      isCurrent: false,
     },
     {
       yearId: id,
       name: '下学期',
       startDate: `${startYear + 1}-02-01`,
       endDate: `${startYear + 1}-07-15`,
-      isCurrent: current === '下学期',
+      isCurrent: false,
     },
   ]);
   if ((await db.years.count()) === 1) await setCurrentYear(id);
@@ -52,6 +54,8 @@ export async function createYear(name = schoolYearName(), startYear = Number(nam
 
 export async function setCurrentYear(id: number) {
   await db.transaction('rw', db.years, db.semesters, async () => {
+    if (!(await db.years.get(id))) throw new Error('学年不存在');
+    await db.semesters.toCollection().modify({ isCurrent: false });
     await db.years.toCollection().modify({ isCurrent: false });
     await db.years.update(id, { isCurrent: true });
     const list = await db.semesters.where('yearId').equals(id).toArray();
@@ -88,6 +92,7 @@ export async function createClass(input: {
   headTeacher?: string;
   expectedSize?: number;
 }) {
+  validateClass(input);
   const dup = await db.classes
     .where('yearId')
     .equals(input.yearId)
@@ -97,8 +102,14 @@ export async function createClass(input: {
   return db.classes.add({ ...input, name: input.name.trim(), createdAt: Date.now() });
 }
 
+function validateClass(input: { name?: string; expectedSize?: number }) {
+  if (input.name !== undefined && !input.name.trim()) throw new Error('班名不能为空');
+  if (input.expectedSize !== undefined && (!Number.isSafeInteger(input.expectedSize) || input.expectedSize <= 0)) throw new Error('预计班额须为正整数');
+}
+
 export async function updateClass(id: number, patch: Partial<ClassRecord>) {
-  await db.classes.update(id, patch);
+  validateClass(patch);
+  await db.classes.update(id, { ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() } : {}) });
 }
 
 export async function deleteClass(id: number) {
@@ -229,7 +240,15 @@ export async function addStudentToClass(
   const name = input.name.trim();
   if (!name) throw new Error('姓名不能为空');
   return db.transaction('rw', db.students, db.enrollments, async () => {
-    const studentId = await db.students.add({
+    const schoolNo = input.schoolNo?.trim();
+    const existing = schoolNo
+      ? await db.students.where('schoolNo').equals(schoolNo).first()
+      : undefined;
+    const roster = await listStudentsOfClass(classId);
+    const duplicate = roster.find((row) => schoolNo ? row.student.schoolNo === schoolNo : row.student.name === name && row.student.gender === input.gender);
+    if (duplicate) return { studentId: duplicate.student.id!, enrollmentId: duplicate.enrollment.id!, classNo: duplicate.enrollment.classNo, skipped: true };
+    if (existing && (existing.name !== name || existing.gender !== input.gender)) throw new Error('该学号已属于其他姓名或性别的学生，请核对');
+    const studentId = existing?.id ?? await db.students.add({
       name,
       gender: input.gender,
       schoolNo: input.schoolNo?.trim() || undefined,
@@ -244,7 +263,7 @@ export async function addStudentToClass(
       status: '在读',
       joinedAt: todayISO(),
     });
-    return { studentId, enrollmentId, classNo };
+    return { studentId, enrollmentId, classNo, skipped: false };
   });
 }
 

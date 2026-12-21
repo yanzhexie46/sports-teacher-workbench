@@ -78,7 +78,7 @@ export default function ClassesPage() {
         grade: form.grade,
         name: form.name,
         headTeacher: form.headTeacher.trim() || undefined,
-        expectedSize: Number(form.expectedSize) || undefined,
+        expectedSize: form.expectedSize.trim() ? Number(form.expectedSize) : undefined,
       });
       setMessage({ tone: 'success', text: `已添加 ${gradeLabel(form.grade)}${form.name}` });
       setForm((f) => ({ ...f, headTeacher: '' }));

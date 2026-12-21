@@ -30,7 +30,7 @@ export default function Dashboard() {
     // 还没填固定课表的班级（排课按学校统一课表，不再逐节手排）
     const currentYear = await db.years.filter((y) => y.isCurrent).first();
     const yearClasses = currentYear ? await db.classes.where('yearId').equals(currentYear.id!).toArray() : [];
-    const semesterNow = await db.semesters.filter((s) => s.isCurrent).first();
+    const semesterNow = await getCurrentSemester();
     const slots = semesterNow
       ? await db.timetable.where('semesterId').equals(semesterNow.id!).toArray()
       : [];

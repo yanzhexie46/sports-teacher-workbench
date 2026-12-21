@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useScopedQuery as useLiveQuery } from '../../lib/useScopedQuery';
+import { SavedInput } from '../../components/SavedInput';
 import { AlertTriangle, ClipboardList, Download, Printer, Settings2 } from 'lucide-react';
 import { db } from '../../db/db';
 import { listStudentsOfClass } from '../../db/repos';
@@ -319,8 +320,9 @@ export default function FitnessBoard({ classId, semesterId }: { classId: number;
                   <Td className="text-slate-500">{r.student.gender}</Td>
                   <Td>
                     <div className="w-32">
-                      <Input
+                      <SavedInput
                         key={`${classId}-${semesterId}-${item}-${r.student.id}`}
+                        disabled={!data}
                         type="number"
                         step="0.1"
                         defaultValue={value ?? ''}

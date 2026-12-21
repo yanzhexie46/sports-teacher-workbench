@@ -117,14 +117,18 @@ export default function PlansPage() {
 
   useEffect(() => {
     if (active) {
-      setDraft({ ...active, contentTable: active.contentTable ?? defaultSegments() });
-      setTagText((active.tags ?? []).join('、'));
+      const saved = sessionStorage.getItem(`pe-plan-draft-${active.id}`);
+      let cached: { draft: Partial<LessonPlan>; tags: string } | undefined;
+      try { cached = saved ? JSON.parse(saved) : undefined; } catch { /* Ignore corrupt draft cache. */ }
+      setDraft(cached?.draft ?? { ...active, contentTable: active.contentTable ?? defaultSegments() });
+      setTagText(cached?.tags ?? (active.tags ?? []).join('、'));
+      if (cached) setMsg('已恢复这篇教案的未保存草稿');
     }
   }, [activeId, active?.updatedAt]);
 
   async function handleSeed() {
     const { added, updated } = await loadTemplates();
-    setMsg(`内置模板：新增 ${added} 篇，按 2022 课标更新 ${updated} 篇`);
+    setMsg(`内置模板：新增 ${added} 篇，保留已有内容（更新 ${updated} 篇）`);
   }
 
   async function handleNew() {
@@ -147,6 +151,7 @@ export default function PlansPage() {
       setErr('课题不能为空');
       return;
     }
+    if ((draft.contentTable ?? []).some((segment) => segment.minutes !== undefined && (!Number.isFinite(segment.minutes) || segment.minutes <= 0))) { setErr('分段时长须大于 0 分钟，请检查后保存。'); return; }
     const tags = Array.from(
       new Set(
         tagText
@@ -161,6 +166,7 @@ export default function PlansPage() {
       .map((t) => String(t).trim())
       .filter(Boolean);
     await updatePlan(active.id!, { ...draft, tags: Array.from(new Set([...tags, ...auto.map((t) => `#${t}`)])) });
+    sessionStorage.removeItem(`pe-plan-draft-${active.id}`);
     setMsg('已保存');
     setErr('');
   }
@@ -202,6 +208,7 @@ export default function PlansPage() {
     // 无论删除是否抛错，都要关掉确认框并清空编辑区，避免弹窗卡住
     try {
       await deletePlan(active.id!);
+      sessionStorage.removeItem(`pe-plan-draft-${active.id}`);
       setMsg('已删除');
     } catch (e) {
       setErr(`删除失败：${(e as Error).message}`);
@@ -212,7 +219,11 @@ export default function PlansPage() {
     }
   }
 
-  const set = (patch: Partial<LessonPlan>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<LessonPlan>) => setDraft((d) => {
+    const next = { ...d, ...patch };
+    if (activeId) sessionStorage.setItem(`pe-plan-draft-${activeId}`, JSON.stringify({ draft: next, tags: tagText }));
+    return next;
+  });
 
   const segments: LessonSegment[] = draft?.contentTable ?? [];
   const totalMinutes = segments.reduce((n, s) => n + (s.minutes ?? 0), 0);
@@ -737,7 +748,7 @@ export default function PlansPage() {
                 <Field label="标签（顿号或空格分隔）">
                   <Input
                     value={tagText}
-                    onChange={(e) => setTagText(e.target.value)}
+                    onChange={(e) => { setTagText(e.target.value); if (activeId) sessionStorage.setItem(`pe-plan-draft-${activeId}`, JSON.stringify({ draft, tags: e.target.value })); }}
                     placeholder="新授、中考项目"
                   />
                 </Field>

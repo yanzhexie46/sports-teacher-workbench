@@ -106,7 +106,7 @@ export default function StudentsPage() {
     if (!activeClassId) return;
     try {
       const res = await addStudentToClass(activeClassId, form);
-      setMessage({ tone: 'success', text: `已添加 ${form.name.trim()}（${res.classNo} 号）` });
+      setMessage({ tone: 'success', text: res.skipped ? `已跳过：${form.name.trim()} 已在本班名册中` : `已添加 ${form.name.trim()}（${res.classNo} 号）` });
       setForm((f) => ({ ...f, name: '', schoolNo: '' }));
       nameRef.current?.focus();
     } catch (e) {
@@ -153,14 +153,15 @@ export default function StudentsPage() {
     if (!activeClassId || parsedRows.length === 0) return;
     let ok = 0;
     let failed = 0;
+    let skipped = 0;
     for (const row of parsedRows) {
       try {
-        await addStudentToClass(activeClassId, {
+        const result = await addStudentToClass(activeClassId, {
           name: row.name,
           gender: row.gender,
           schoolNo: row.schoolNo,
         });
-        ok += 1;
+        if (result.skipped) skipped += 1; else ok += 1;
       } catch {
         failed += 1;
       }
@@ -169,7 +170,7 @@ export default function StudentsPage() {
     setImportText('');
     setMessage({
       tone: failed ? 'error' : 'success',
-      text: `导入完成：成功 ${ok} 人${failed ? `，失败 ${failed} 人` : ''}`,
+      text: `导入完成：成功 ${ok} 人，跳过 ${skipped} 人${failed ? `，失败 ${failed} 人` : ''}`,
     });
   }
 

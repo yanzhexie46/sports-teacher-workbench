@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useScopedQuery as useLiveQuery } from '../../lib/useScopedQuery';
+import { SavedInput } from '../../components/SavedInput';
 import { ClipboardCheck, Sparkles, Trash2 } from 'lucide-react';
 import { listStudentsOfClass } from '../../db/repos';
 import { listLessons } from '../../db/progress';
@@ -13,7 +14,7 @@ import {
   upsertObservation,
 } from '../../db/behavior';
 import type { Lesson, Observation } from '../../db/types';
-import { Badge, Button, Card, Input, Select, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, Card, Select, Table, Td, Th } from '../../components/ui';
 
 export default function BehaviorBoard({ classId, semesterId }: { classId: number; semesterId: number }) {
   const lessons = useLiveQuery(() => listLessons(classId, semesterId), [classId, semesterId]);
@@ -42,7 +43,7 @@ export default function BehaviorBoard({ classId, semesterId }: { classId: number
   const classAvg = avgs.length ? Math.round((avgs.reduce((a, b) => a + b, 0) / avgs.length) * 10) / 10 : undefined;
 
   async function patch(studentId: number, p: Partial<Observation>) {
-    if (!lessonId) return;
+    if (!lessonId || !obs) return;
     await upsertObservation(lessonId, studentId, p);
   }
 
@@ -180,8 +181,9 @@ export default function BehaviorBoard({ classId, semesterId }: { classId: number
                     </div>
                   </Td>
                   <Td>
-                    <Input
+                    <SavedInput
                       key={`${classId}-${semesterId}-${lessonId}-${row.student.id}-comment`}
+                      disabled={!obs}
                       defaultValue={o?.comment ?? ''}
                       placeholder="一句话反馈"
                       className="py-1 text-xs"

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useScopedQuery as useLiveQuery } from '../lib/useScopedQuery';
+import { SavedInput } from '../components/SavedInput';
 import { Plus, Trash2, Users } from 'lucide-react';
 import { db } from '../db/db';
 import { getCurrentYear, listClasses, listStudentsOfClass } from '../db/repos';
@@ -297,7 +298,7 @@ function Roster({ teamId, onNotice }: { teamId: number; onNotice: (s: string) =>
                 </Td>
                 <Td className="text-slate-600">{cls ? `${cls.grade}年级${cls.name}` : '—'}</Td>
                 <Td>
-                  <Input
+                  <SavedInput
                     key={`${teamId}-${athlete.id}-event`}
                     defaultValue={athlete.event ?? ''}
                     placeholder="专项"
@@ -371,7 +372,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                 </Td>
                 <Td className="text-slate-500">第 {p.weekNo} 周</Td>
                 <Td>
-                  <Input
+                  <SavedInput
                     key={`${teamId}-${p.id}-content`}
                     defaultValue={p.content}
                     onBlur={async (e) => {
@@ -381,7 +382,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                   />
                 </Td>
                 <Td>
-                  <Input
+                  <SavedInput
                     key={`${teamId}-${p.id}-volume`}
                     defaultValue={p.volume ?? ''}
                     placeholder="如 3×200m"
@@ -392,7 +393,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                   />
                 </Td>
                 <Td>
-                  <Input
+                  <SavedInput
                     key={`${teamId}-${p.id}-intensity`}
                     defaultValue={p.intensity ?? ''}
                     placeholder="中/大"
@@ -518,6 +519,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
   }, [logs]);
 
   const save = async (athleteId: number, patch: Partial<TrainingLog>) => {
+    if (!logs) return;
     if (patch.completion !== undefined && (!Number.isFinite(patch.completion) || patch.completion < 0 || patch.completion > 100)) { onNotice('完成度须在 0–100% 之间'); return; }
     if (patch.rpe !== undefined && (!Number.isFinite(patch.rpe) || patch.rpe < 1 || patch.rpe > 10)) { onNotice('RPE 须在 1–10 之间'); return; }
     if (patch.duration !== undefined && (!Number.isFinite(patch.duration) || patch.duration <= 0)) { onNotice('训练时长须大于 0 分钟'); return; }
@@ -581,7 +583,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ athlete, student }, i) => {
+            {(logs ? rows : []).map(({ athlete, student }, i) => {
               const log = byAthlete.get(athlete.id!);
               return (
                 <tr key={athlete.id}>
@@ -601,7 +603,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                     </Select>
                   </Td>
                   <Td>
-                    <Input
+                    <SavedInput
                       key={`${teamId}-${date}-${athlete.id}-completion`}
                       type="number"
                       min={0} max={100}
@@ -611,7 +613,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                     />
                   </Td>
                   <Td>
-                    <Input
+                    <SavedInput
                       key={`${teamId}-${date}-${athlete.id}-rpe`}
                       type="number"
                       min={1} max={10}
@@ -621,7 +623,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                     />
                   </Td>
                   <Td>
-                    <Input
+                    <SavedInput
                       key={`${teamId}-${date}-${athlete.id}-duration`}
                       type="number"
                       min={0}
@@ -631,7 +633,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
                     />
                   </Td>
                   <Td>
-                    <Input
+                    <SavedInput
                       key={`${teamId}-${date}-${athlete.id}-note`}
                       defaultValue={log?.note ?? ''}
                       placeholder="伤情 / 状态"
