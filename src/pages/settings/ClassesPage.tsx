@@ -194,12 +194,15 @@ export default function ClassesPage() {
             placeholder="选填"
           />
         </Field>
-        <Field label="预计班额" className="w-28">
+        <Field label="预计班额" className="w-full sm:w-56">
           <Input
             type="number"
+            min={1}
+            step={1}
             value={form.expectedSize}
             onChange={(e) => setForm((f) => ({ ...f, expectedSize: e.target.value }))}
           />
+          <span className="text-xs text-slate-500">仅作参考，实际人数以导入名单为准</span>
         </Field>
         <Button onClick={handleAdd} className="mb-[1px]">
           <Plus size={16} />

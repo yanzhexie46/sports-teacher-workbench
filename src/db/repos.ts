@@ -1,4 +1,5 @@
 import { db } from './db';
+import { readSchoolTimes, validateSchoolTimes, withSchoolTimes, type SchoolPeriod } from '../lib/schoolTimes';
 import type {
   ClassRecord,
   Enrollment,
@@ -305,6 +306,7 @@ export interface BackupFile {
   schemaVersion: number;
   exportedAt: string;
   tables: Record<string, unknown[]>;
+  schoolTimes?: SchoolPeriod[];
 }
 
 export const APP_KEY = 'sports-teacher-workbench';
@@ -314,7 +316,7 @@ export async function exportAll(): Promise<BackupFile> {
   for (const t of db.tables) {
     tables[t.name] = await t.toArray();
   }
-  return { app: APP_KEY, schemaVersion: 1, exportedAt: new Date().toISOString(), tables };
+  return { app: APP_KEY, schemaVersion: 1, exportedAt: new Date().toISOString(), tables, schoolTimes: readSchoolTimes() };
 }
 
 export function validateBackup(data: unknown): BackupFile {
@@ -325,12 +327,13 @@ export function validateBackup(data: unknown): BackupFile {
   const missing = db.tables.filter((table) => !Object.prototype.hasOwnProperty.call(file.tables, table.name)).map((table) => table.name);
   if (missing.length) throw new Error(`备份缺少 ${missing.length} 张数据表（${missing.join('、')}），已取消导入。`);
   if (db.tables.some((table) => !Array.isArray(file.tables[table.name]))) throw new Error('备份中的数据表格式不正确，已取消导入。');
+  if (Object.prototype.hasOwnProperty.call(file, 'schoolTimes')) validateSchoolTimes(file.schoolTimes);
   return file;
 }
 
 export async function importAll(data: unknown) {
   const file = validateBackup(data);
-  await db.transaction('rw', db.tables, async () => {
+  await withSchoolTimes(file.schoolTimes, () => db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) {
       await db.table(t.name).clear();
     }
@@ -340,15 +343,15 @@ export async function importAll(data: unknown) {
         await db.table(t.name).bulkPut(rows);
       }
     }
-  });
+  }));
 }
 
 export async function clearAll() {
-  await db.transaction('rw', db.tables, async () => {
+  await withSchoolTimes([], () => db.transaction('rw', db.tables, async () => {
     for (const t of db.tables) {
       await db.table(t.name).clear();
     }
-  });
+  }));
 }
 
 export async function isEmpty() {

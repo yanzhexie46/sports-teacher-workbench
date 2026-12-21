@@ -12,15 +12,12 @@ import {
 import { db } from '../db/db';
 import { clearAll, exportAll, importAll, validateBackup } from '../db/repos';
 import type { BackupFile } from '../db/repos';
-import { generateDemoData } from '../db/seed';
+import { DemoDataModal } from '../components/DemoDataModal';
 import {
   Badge,
   Button,
   Card,
   ConfirmDialog,
-  Field,
-  Input,
-  Modal,
   Notice,
   PageHeader,
 } from '../components/ui';
@@ -62,8 +59,6 @@ export default function DataPage() {
     null,
   );
   const [seedOpen, setSeedOpen] = useState(false);
-  const [seedClassCount, setSeedClassCount] = useState('4');
-  const [seedSize, setSeedSize] = useState('45');
   const [clearOpen, setClearOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     data: BackupFile;
@@ -106,12 +101,12 @@ export default function DataPage() {
   }
 
   async function confirmImport() {
-    if (!pendingImport) return;
+    if (!pendingImport || busy) return;
     setBusy(true);
     try {
       await importAll(pendingImport.data);
       setPendingImport(null);
-      setMessage({ tone: 'success', text: '数据已恢复，页面上的统计会自动刷新。' });
+      setMessage({ tone: 'success', text: pendingImport.data.schoolTimes === undefined ? '数据已恢复。此备份不含作息配置，已保留当前作息时间。' : '数据及作息时间已恢复，页面会自动刷新。' });
     } catch (e) {
       setPendingImport(null);
       setMessage({ tone: 'error', text: `导入失败：${e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message : '备份中有无效数据，请检查文件格式。原有数据已保留。'}` });
@@ -121,30 +116,13 @@ export default function DataPage() {
     }
   }
 
-  async function handleSeed() {
-    setBusy(true);
-    try {
-      const res = await generateDemoData({
-        classCount: Math.max(1, Number(seedClassCount) || 4),
-        size: Math.max(1, Number(seedSize) || 45),
-      });
-      setSeedOpen(false);
-      setMessage({
-        tone: 'success',
-        text: `已生成示例数据：${res.classCount} 个班，${res.studentCount} 名学生。`,
-      });
-    } catch (e) {
-      setSeedOpen(false);
-      setMessage({ tone: 'error', text: `生成示例数据失败：${e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message : '请检查数据后重试。'}` });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleClear() {
-    await clearAll();
-    setClearOpen(false);
-    setMessage({ tone: 'info', text: '所有数据已清空。' });
+    try {
+      await clearAll();
+      setMessage({ tone: 'info', text: '所有数据及作息配置已清空。' });
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : '清空失败，请重试。' });
+    } finally { setClearOpen(false); }
   }
 
   return (
@@ -212,8 +190,8 @@ export default function DataPage() {
             生成示例数据
           </div>
           <p className="mt-2 text-sm leading-relaxed text-slate-500">
-            一键生成一个学年、若干班级和随机学生名册，方便演示和试功能。
-            只能在没有学年数据时使用。
+            按带班情况设置班级数与各班人数，生成虚构学生名册和固定课表，方便演示和试功能。
+            仅空数据库允许生成。
           </p>
           <Button variant="secondary" className="mt-4" onClick={() => setSeedOpen(true)}>
             <RefreshCw size={16} />
@@ -251,47 +229,14 @@ export default function DataPage() {
         </div>
       </Card>
 
-      <Modal
-        open={seedOpen}
-        title="生成示例数据"
-        description="会先检查数据库是否为空，避免覆盖真实数据"
-        onClose={() => setSeedOpen(false)}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setSeedOpen(false)}>
-              取消
-            </Button>
-            <Button disabled={busy} onClick={handleSeed}>
-              生成
-            </Button>
-          </>
-        }
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="班级数量">
-            <Input
-              type="number"
-              value={seedClassCount}
-              onChange={(e) => setSeedClassCount(e.target.value)}
-            />
-          </Field>
-          <Field label="每班人数">
-            <Input type="number" value={seedSize} onChange={(e) => setSeedSize(e.target.value)} />
-          </Field>
-        </div>
-        <div className="mt-3">
-          <Notice tone="info">
-            默认 4 个班 × 45 人，正好是一个体育老师一周的带班量；学生姓名每次生成结果一致。
-          </Notice>
-        </div>
-      </Modal>
+      {seedOpen ? <DemoDataModal onClose={() => setSeedOpen(false)} onDone={(text) => { setSeedOpen(false); setMessage({tone:'success',text}); }} /> : null}
 
       <ConfirmDialog
         open={clearOpen}
         title="清空全部数据"
         danger
         confirmText="确认清空"
-        message="这会删除本机所有学年、班级、学生和教案数据，且无法恢复。确定继续吗？"
+        message="这会删除本机所有学年、班级、学生、教案及作息配置，且无法恢复。确定继续吗？"
         onCancel={() => setClearOpen(false)}
         onConfirm={handleClear}
       />
@@ -301,7 +246,7 @@ export default function DataPage() {
         title="覆盖当前数据？"
         danger
         confirmText="覆盖并导入"
-        message={`备份里有 ${pendingImport?.years ?? 0} 个学年、${pendingImport?.students ?? 0} 名学生，共 ${pendingImport?.totalRows ?? 0} 条记录。导入会先清空本机现有数据，建议先导出一份当前备份。`}
+        message={`${pendingImport?.data.schoolTimes === undefined ? '此备份不含作息配置，导入后保留当前作息。' : '作息配置也将随备份恢复。'}备份里有 ${pendingImport?.years ?? 0} 个学年、${pendingImport?.students ?? 0} 名学生，共 ${pendingImport?.totalRows ?? 0} 条记录。导入会先清空本机现有数据，建议先导出一份当前备份。`}
         onCancel={() => {
           setPendingImport(null);
           if (fileRef.current) fileRef.current.value = '';

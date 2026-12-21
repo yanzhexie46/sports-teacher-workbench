@@ -29,19 +29,11 @@ function buildNames(total: number): string[] {
   return out;
 }
 
-export interface SeedOptions {
-  classCount?: number;
-  size?: number;
-}
-
-/**
- * 生成示例数据：默认 4 个班 × 45 人 = 180 人，分布在三个年级。
- * 仅空库允许生成；一个事务保证失败时回滚，重复请求不会混入已有数据。
- */
-export async function generateDemoData({ classCount = 4, size = 45 }: SeedOptions = {}) {
-  if (!Number.isSafeInteger(classCount) || classCount < 1 || classCount > 30 || !Number.isSafeInteger(size) || size < 1 || size > 100) {
-    throw new Error('示例班级数须为 1–30，班级人数须为 1–100 的整数');
-  }
+/** Per-class sizes; all writes remain in one empty-database transaction. */
+export async function generateDemoData(classSizes: number[] = [42, 45, 38, 46]) {
+  if (!Array.isArray(classSizes) || classSizes.length < 1 || classSizes.length > 12) throw new Error('班级数须为 1–12 的整数');
+  if (classSizes.some((size) => !Number.isSafeInteger(size) || size < 10 || size > 80)) throw new Error('各班人数须为 10–80 的整数');
+  const classCount = classSizes.length;
   return db.transaction('rw', db.tables, async () => {
   if ((await Promise.all(db.tables.map((table) => table.count()))).some((count) => count > 0)) {
     throw new Error('已有数据，不能混入示例数据；请使用空的浏览器环境体验');
@@ -53,13 +45,15 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
   const semesters = await db.semesters.where('yearId').equals(yearId).toArray();
   const currentSemester = semesters.find((semester) => semester.isCurrent) ?? semesters[0];
 
-  const total = classCount * size;
+  const total = classSizes.reduce((sum,size) => sum + size, 0);
+  let offset = 0;
   const names = buildNames(total);
   const perGradeCount: Record<number, number> = { 7: 0, 8: 0, 9: 0 };
   let seq = 0;
   let studentCount = 0;
 
   for (let i = 0; i < classCount; i += 1) {
+    const size = classSizes[i];
     const grade = GRADES[i % GRADES.length] as Grade;
     perGradeCount[grade] += 1;
     const classId = await db.classes.add({
@@ -79,8 +73,8 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
     const students: Student[] = [];
     const rows: Array<{ student: Student; classNo: number }> = [];
     for (let j = 0; j < size; j += 1) {
-      const name = names[i * size + j];
-      const gender: Student['gender'] = (i * size + j) % 2 === 0 ? '男' : '女';
+      const name = names[offset + j];
+      const gender: Student['gender'] = (offset + j) % 2 === 0 ? '男' : '女';
       const student: Student = {
         name,
         gender,
@@ -103,6 +97,7 @@ export async function generateDemoData({ classCount = 4, size = 45 }: SeedOption
       })),
     );
     studentCount += size;
+    offset += size;
   }
 
   return { yearId, classCount, studentCount };

@@ -5,6 +5,7 @@ import ProgressBoard from '../features/progress/ProgressBoard';
 import { getCurrentSemester, getCurrentYear, listClasses, listSemesters, listYears } from '../db/repos';
 import { Card, EmptyState, Field, PageHeader, Select } from '../components/ui';
 import { classLabel } from '../lib/format';
+import { SchoolTimesSettings } from '../components/SchoolTimesSettings';
 
 export default function ProgressPage() {
   const years = useLiveQuery(() => listYears(), []);
@@ -53,6 +54,7 @@ export default function ProgressPage() {
     <div>
       <PageHeader
         title="教学进度"
+        actions={<SchoolTimesSettings />}
         description="先按学校统一课表填固定时间点，再一键铺课次；单元按顺序占用这些课时"
       />
 

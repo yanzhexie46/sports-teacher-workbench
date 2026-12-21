@@ -16,24 +16,18 @@ import {
 import { db } from '../db/db';
 import { getCurrentSemester, getCurrentYear } from '../db/repos';
 import { Badge, Button, Card, Notice, PageHeader } from '../components/ui';
-import { generateDemoData } from '../db/seed';
+import { DemoDataModal } from '../components/DemoDataModal';
 import { isDemo } from '../lib/environment';
+import { useLocalNow } from '../lib/schoolTimes';
 import { classLabel, todayISO } from '../lib/format';
 import ScheduleOverview from '../features/progress/ScheduleOverview';
 
 export default function Dashboard() {
+  useLocalNow(); // Keep the page's date header in sync when a tab stays open overnight.
   const [stepsExpanded, setStepsExpanded] = useState(false);
-  const [seeding, setSeeding] = useState(false);
-  const [seedError, setSeedError] = useState('');
+  const [seedOpen,setSeedOpen] = useState(false);
+  const [seedNotice,setSeedNotice] = useState('');
   const empty = useLiveQuery(async () => (await Promise.all(db.tables.map((table) => table.count()))).every((count) => count === 0), []);
-  async function handleDemo() {
-    if (seeding) return;
-    setSeeding(true);
-    setSeedError('');
-    try { await generateDemoData(); }
-    catch (error) { setSeedError(error instanceof Error ? error.message : '示例数据生成失败，请重试。'); }
-    finally { setSeeding(false); }
-  }
   const year = useLiveQuery(() => getCurrentYear(), []);
   const semester = useLiveQuery(() => getCurrentSemester(), []);
 
@@ -160,12 +154,13 @@ export default function Dashboard() {
       />
 
       {isDemo ? <p className="mb-4 text-sm text-slate-500">在线演示 · 数据保存在当前浏览器，与本地工作台不自动同步；清除浏览器数据会丢失记录，请定期导出备份。</p> : null}
-      {empty === true || seeding ? <Card className="mb-5 space-y-3 border-indigo-200 bg-indigo-50/50 p-5">
+      {empty === true ? <Card className="mb-5 space-y-3 border-indigo-200 bg-indigo-50/50 p-5">
         <h2 className="font-semibold text-slate-900">一键体验体育教师工作台</h2>
-        <p className="text-sm text-slate-600">生成 4 个班、180 名虚构学生及固定课表。教案、体测、赛事和运动队可自行添加；示例仅保存在当前浏览器。</p>
-        <Button onClick={() => void handleDemo()} disabled={seeding}>{seeding ? '正在生成示例数据…' : '一键生成示例数据'}</Button>
+        <p className="text-sm text-slate-600">按实际带班情况配置班级数和各班人数，生成虚构名册及固定课表。教案、体测、赛事和运动队可自行添加；示例仅保存在当前浏览器。</p>
+        <Button onClick={() => setSeedOpen(true)}>配置并生成示例数据</Button>
       </Card> : null}
-      {seedError ? <div role="alert" className="mb-4"><Notice tone="error">{seedError}</Notice></div> : null}
+      {seedNotice ? <div role="status" className="mb-4"><Notice tone="success">{seedNotice}</Notice></div> : null}
+      {seedOpen ? <DemoDataModal onClose={() => setSeedOpen(false)} onDone={(message) => { setSeedOpen(false); setSeedNotice(message); }} /> : null}
       <ScheduleOverview semesterId={semester?.id} />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
