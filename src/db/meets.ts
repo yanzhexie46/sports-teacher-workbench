@@ -1,3 +1,5 @@
+import { entryMemberIds, validateEntry, type EntryCandidate, type EntryValidation } from './meetRules';
+import { loadEntryContext } from './meetEntryContext';
 import { db } from './db';
 import type { ClassRecord, Entry, Meet, MeetEvent, ResultRecord, SchoolRecord, Student } from './types';
 
@@ -95,64 +97,31 @@ export interface EntryRow {
 
 export async function entriesOfEvent(eventId: number): Promise<EntryRow[]> {
   const entries = await db.entries.where('eventId').equals(eventId).toArray();
-  const students = await db.students.bulkGet([...new Set(entries.flatMap((e) => [e.studentId, ...(e.relayMembers ?? [])]))]);
+  const students = await db.students.bulkGet([...new Set(entries.flatMap((e) => entryMemberIds(e)))]);
   const classes = await db.classes.bulkGet([...new Set(entries.map((e) => e.classId))]);
   const sm = new Map(students.filter((s) => !!s).map((s) => [s!.id!, s!]));
   const cm = new Map(classes.filter((c) => !!c).map((c) => [c!.id!, c!]));
   return entries.map((entry) => ({
     entry,
     student: sm.get(entry.studentId),
-    teamMembers: entry.relayMembers?.map((id) => sm.get(id)).filter((student): student is Student => !!student),
+    teamMembers: entryMemberIds(entry).map((id) => sm.get(id)).filter((student): student is Student => !!student),
     cls: cm.get(entry.classId),
   }));
 }
 
-/** 报名校验：每人每项限报一条、每班每项限报人数 */
-export async function addEntry(input: {
-  event: MeetEvent;
-  studentId: number;
-  classId: number;
-  relayMembers?: number[];
-}): Promise<{ ok: boolean; message: string }> {
-  const { event, studentId, classId } = input;
-  const studentIds = [...new Set(input.relayMembers?.length ? input.relayMembers : [studentId])];
-  if (event.eventType === 'relay' && studentIds.length !== 4) return { ok: false, message: '4×100 米接力需要选择 4 名队员' };
-  if (event.eventType === 'relay' && studentIds.some((id) => !id)) return { ok: false, message: '接力队员信息无效' };
-  // 组别限定性别：初中男子项目只能报男生，女子项目只能报女生
-  const needGender = event.group.includes('男子')
-    ? '男'
-    : event.group.includes('女子')
-      ? '女'
-      : null;
-  if (needGender) {
-    const students = await db.students.bulkGet(studentIds);
-    const wrongGender = students.find((student) => student && student.gender !== needGender);
-    if (wrongGender) {
-      return {
-        ok: false,
-        message: `这个项目是${event.group}，只能报${needGender}生（${wrongGender.name} 是${wrongGender.gender}生）`,
-      };
-    }
-  }
-  const same = await db.entries.where('eventId').equals(event.id!).toArray();
-  if (same.some((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)))) {
-    return { ok: false, message: '队员中有人已报名这个项目' };
-  }
-  if (event.limitPerClass && same.filter((e) => e.classId === classId).length >= event.limitPerClass) {
-    return { ok: false, message: `这个项目每班限报 ${event.limitPerClass} 人，已满` };
-  }
-  if (event.limitPerPerson) {
-    const mine = await db.entries.toArray();
-    const studentEntries = mine.filter((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)));
-    const eventIds = studentEntries.map((e) => e.eventId);
-    const events = await db.meetEvents.bulkGet([...new Set(eventIds)]);
-    const inSameMeet = events.filter((e) => e?.meetId === event.meetId).length;
-    if (inSameMeet >= event.limitPerPerson) {
-      return { ok: false, message: `每人限报 ${event.limitPerPerson} 项，已满` };
-    }
-  }
-  await db.entries.add({ eventId: event.id!, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId });
-  return { ok: true, message: '已报名' };
+/** The transaction serializes duplicate/limit checks and insertion; all paths use the pure validator. */
+export async function addEntry(input: EntryCandidate): Promise<{ ok: boolean; message: string; validation?: EntryValidation }> {
+  return db.transaction('rw', [db.meets,db.meetEvents,db.entries,db.students,db.classes,db.enrollments], async () => {
+    const event = input.event.id ? await db.meetEvents.get(input.event.id) : undefined;
+    if (!event) return {ok:false,message:'项目不存在'};
+    const context = await loadEntryContext(event.meetId);
+    if (!context) return {ok:false,message:'运动会不存在'};
+    const validation = validateEntry({...input,event,id:undefined},context);
+    if (validation.status === 'blocked') return {ok:false,message:validation.issues.map((row) => row.message).join('；'),validation};
+    const members = entryMemberIds(input);
+    await db.entries.add({ eventId:event.id!,classId:input.classId,studentId:members[0],relayMembers:input.relayMembers,members:input.members });
+    return {ok:true,message:validation.issues.map((row) => row.message).join('；') || '已报名',validation};
+  });
 }
 
 /** 径赛道次优先顺序：成绩好的靠中间（4、5、3、6、2、7、1、8 道） */

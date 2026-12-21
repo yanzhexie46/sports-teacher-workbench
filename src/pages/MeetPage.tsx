@@ -1,3 +1,6 @@
+import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
+import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
+import { loadEntryContext } from '../db/meetEntryContext';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScopedQuery as useLiveQuery } from '../lib/useScopedQuery';
@@ -58,7 +61,7 @@ async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEven
   for (const other of events) {
     if (other.id === event.id || !eventTimesOverlap(event, other)) continue;
     const entries = await entriesOfEvent(other.id!);
-    if (entries.some((row) => row.entry.studentId === studentId || row.entry.relayMembers?.includes(studentId))) {
+    if (entries.some((row) => entryMemberIds(row.entry).includes(studentId))) {
       conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
     }
   }
@@ -143,6 +146,7 @@ export default function MeetPage() {
   const [scheduleEnd, setScheduleEnd] = useState('');
   const [scheduleVenue, setScheduleVenue] = useState('');
   const [evName, setEvName] = useState('50 米');
+  const [evKind,setEvKind] = useState<'auto'|'individual'|'relay'|'team'>('auto');
   const [evCategory, setEvCategory] = useState<MeetEvent['category']>('径赛');
   const [evGrade, setEvGrade] = useState<Grade>(7);
   const [evGender, setEvGender] = useState<'男子' | '女子'>('男子');
@@ -213,8 +217,8 @@ export default function MeetPage() {
         entriesOfEvent(candidate.id!),
         entriesOfEvent(other.id!),
       ]);
-      const otherStudentIds = new Set(otherEntries.map((row) => row.entry.studentId));
-      const sharedStudents = candidateEntries.filter((row) => otherStudentIds.has(row.entry.studentId));
+      const otherStudentIds = new Set(otherEntries.flatMap((row) => entryMemberIds(row.entry)));
+      const sharedStudents = candidateEntries.filter((row) => entryMemberIds(row.entry).some((id) => otherStudentIds.has(id)));
       if (sharedStudents.length) {
         warnings.push(`人员冲突：与「${other.name}」有 ${sharedStudents.length} 名相同学生同时参赛`);
       }
@@ -250,8 +254,8 @@ export default function MeetPage() {
       meetId: activeMeetId,
       name: evName,
       category: evCategory,
-      eventType: evCategory === '田赛' ? (evName === '跳高' ? 'field-height' : 'field-distance') : evName.includes('接力') ? 'relay' : 'track',
-      rounds: evCategory === '径赛' ? 'prelim-final' : 'single',
+      eventType: evKind === 'team' ? 'team' : evKind === 'relay' || (evKind === 'auto' && evName.includes('接力')) ? 'relay' : evCategory === '田赛' ? (evName === '跳高' ? 'field-height' : 'field-distance') : 'track',
+      rounds: evKind !== 'team' && evCategory === '径赛' ? 'prelim-final' : 'single',
       attempts: evCategory === '田赛' && evName !== '跳高' ? 3 : undefined,
       group: `${gradeLabel(evGrade)}${evGender}`,
       grade: evGrade,
@@ -946,6 +950,7 @@ export default function MeetPage() {
               <option value="趣味">趣味</option>
             </Select>
           </Field>
+          <Field label="报名类型"><Select aria-label="报名类型" value={evKind} onChange={(e) => setEvKind(e.target.value as typeof evKind)}><option value="auto">按项目识别</option><option value="individual">个人</option><option value="relay">四人接力</option><option value="team">集体（至少两人）</option></Select></Field>
           <Field label="参赛年级">
             <Select value={evGrade} onChange={(e) => setEvGrade(Number(e.target.value) as Grade)}>
               <option value={7}>七年级</option>
@@ -1019,9 +1024,11 @@ function EntriesPanel({
   defaultVenue: string;
 }) {
   const currentYear = useLiveQuery(() => getCurrentYear(), []);
+  const registrationMeet = useLiveQuery(async () => event ? db.meets.get(event.meetId) : undefined,[event?.meetId]);
+  const registrationYearId = registrationMeet?.yearId ?? currentYear?.id;
   const allClasses = useLiveQuery(
-    async () => (currentYear?.id ? listClasses(currentYear.id) : []),
-    [currentYear?.id],
+    async () => (registrationYearId ? listClasses(registrationYearId) : []),
+    [registrationYearId],
   );
   // 项目按年级分开比赛：只列该年级的班
   const classes = (allClasses ?? []).filter((c) => !event?.grade || c.grade === event.grade);
@@ -1035,10 +1042,14 @@ function EntriesPanel({
     async () => (eventId ? entriesOfEvent(eventId) : []),
     [eventId],
   );
+  const context = useLiveQuery(() => event ? loadEntryContext(event.meetId) : Promise.resolve(undefined), [event?.meetId]);
+  const kind = eventKind(event);
+  const grouped = kind !== 'individual';
   const [message, setMessage] = useState('');
   const [pick, setPick] = useState('');
   const [relayPicks, setRelayPicks] = useState<string[]>([]);
   const [round, setRound] = useState<'prelim' | 'final'>('prelim');
+  useEffect(() => { setPick('');setRelayPicks([]); },[eventId,activeClassId]);
   const useRounds = event?.rounds === 'prelim-final';
 
   const needGender = event?.group.includes('男子')
@@ -1046,18 +1057,18 @@ function EntriesPanel({
     : event?.group.includes('女子')
       ? '女'
       : null;
-  const entered = new Set((rows ?? []).flatMap((r) => r.entry.relayMembers ?? [r.entry.studentId]));
+  const entered = new Set((rows ?? []).flatMap((r) => entryMemberIds(r.entry)));
 
   async function handleAdd() {
-    if (!event?.id || !activeClassId || !pick) return;
-    const studentIds = event.eventType === 'relay' ? relayPicks.map(Number) : [Number(pick)];
+    if (!event?.id || !activeClassId || !context || (!grouped && !pick)) return;
+    const studentIds = grouped ? relayPicks.map(Number) : [Number(pick)];
     if (event.eventType === 'relay' && studentIds.length !== 4) { setMessage('接力项目请选择 4 名队员。'); return; }
     const conflictLists = await Promise.all(studentIds.map((studentId) => findStudentScheduleConflicts(events, event, studentId)));
     const conflicts = [...new Set(conflictLists.flat())];
     if (conflicts.length && !confirm(`队员中有人已报名同一时段的项目：\n${conflicts.join('\n')}\n\n仍要继续报名吗？`)) return;
-    const res = await addEntry({ event, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId: activeClassId });
+    const res = await addEntry({ event, studentId: studentIds[0], relayMembers: kind === 'relay' ? studentIds : undefined, members: kind === 'team' ? studentIds : undefined, classId: activeClassId });
     const memberNames = studentIds.map((id) => roster?.find((row) => row.student.id === id)?.student.name).filter(Boolean).join('、');
-    setMessage(res.ok ? `已报名${event.eventType === 'relay' ? '接力队' : ''}：${memberNames}` : res.message);
+    setMessage(res.ok ? `已报名${grouped ? '队伍' : ''}：${memberNames}` : res.message);
     setPick('');
     setRelayPicks([]);
   }
@@ -1068,6 +1079,7 @@ function EntriesPanel({
 
   return (
     <div className="space-y-4">
+      {event ? <MeetRulesPanel key={event.meetId} meetId={event.meetId} /> : null}
       <Card className="p-4">
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="项目">
@@ -1088,10 +1100,10 @@ function EntriesPanel({
               ))}
             </Select>
           </Field>
-          {event?.eventType === 'relay' ? <fieldset className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-xs font-medium text-slate-600">选择 4 名接力队员</legend>
+          {grouped ? <fieldset className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-medium text-slate-600">{kind === 'relay' ? '选择 4 名接力队员' : '选择至少 2 名集体队员'}</legend>
             <div className="space-y-1">{(roster ?? []).filter((row) => !needGender || row.student.gender === needGender).map((row) => <label key={row.student.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
-              <input type="checkbox" checked={relayPicks.includes(String(row.student.id))} disabled={entered.has(row.student.id!) || (relayPicks.length >= 4 && !relayPicks.includes(String(row.student.id)))} onChange={(e) => setRelayPicks((previous) => e.target.checked ? [...previous, String(row.student.id)] : previous.filter((id) => id !== String(row.student.id)))} />
+              <input type="checkbox" checked={relayPicks.includes(String(row.student.id))} disabled={entered.has(row.student.id!) || (kind === 'relay' && relayPicks.length >= 4 && !relayPicks.includes(String(row.student.id)))} onChange={(e) => setRelayPicks((previous) => e.target.checked ? [...previous, String(row.student.id)] : previous.filter((id) => id !== String(row.student.id)))} />
               <span>{row.enrollment.classNo} 号 · {row.student.name}</span>{entered.has(row.student.id!) ? <span className="text-xs text-slate-400">已报</span> : null}
             </label>)}</div>
           </fieldset> : <Field label="学生">
@@ -1108,7 +1120,7 @@ function EntriesPanel({
             </Select>
           </Field>}
           <div className="flex items-end">
-            <Button onClick={handleAdd} disabled={event?.eventType === 'relay' ? relayPicks.length !== 4 : !pick}>
+            <Button onClick={handleAdd} disabled={!context || !roster || (kind === 'relay' ? relayPicks.length !== 4 : kind === 'team' ? relayPicks.length < 2 : !pick)}>
               <Plus size={16} />
               报名
             </Button>
@@ -1117,8 +1129,8 @@ function EntriesPanel({
         {message ? <div role="status" aria-live="polite" className="mt-2 text-xs text-slate-500">{message}</div> : null}
         {event ? (
           <div className="mt-2 text-xs text-slate-400">
-            每班限报 {event.limitPerClass ?? '不限'} 人 · 每人限报 {event.limitPerPerson ?? '不限'} 项 · 已报{' '}
-            {rows?.length ?? 0} 人
+            每班限报 {event.limitPerClass ?? context?.meet.entryRules?.entriesPerClass ?? '不限'} {grouped ? '队' : '人'} · 本类型每人限报 {event.limitPerPerson ?? (kind === 'individual' ? context?.meet.entryRules?.individualPerPerson : kind === 'relay' ? context?.meet.entryRules?.relayPerPerson : context?.meet.entryRules?.teamPerPerson) ?? '不限'} 项 · 已报{' '}
+            {rows?.length ?? 0} {grouped ? '队' : '人'}
             {event.eventDate ? ` · ${event.eventDate}${hasEventTime(event) ? ` ${event.startTime}–${event.endTime}` : ''} · ${event.venue || defaultVenue || '场地未填'}` : ''}
           </div>
         ) : null}
@@ -1178,11 +1190,14 @@ function EntriesPanel({
               </tr>
             </thead>
             <tbody>
-              {(rows ?? []).map((r) => (
-                <tr key={r.entry.id}>
+              {(rows ?? []).map((r) => {
+                const issues = context && event ? validateEntry({...r.entry,event},context).issues : [];
+                return (
+                <tr key={r.entry.id} className={issues.length ? 'bg-rose-50' : undefined}>
                   <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
                   <Td className="font-medium text-slate-900">
-                    {event?.eventType === 'relay' ? r.teamMembers?.map((student) => student.name).join(' / ') ?? '接力队' : r.student?.name ?? '—'}
+                    {grouped ? r.teamMembers?.map((student) => student.name).join(' / ') ?? '队伍' : r.student?.name ?? '—'}
+                    {issues.length ? <span role="note" className="mt-1 block text-xs font-normal text-rose-700">{issues.map((row) => row.message).join('；')}</span> : null}
                     {needGender && r.student && r.student.gender !== needGender ? (
                       <span className="ml-2 text-[11px] font-normal text-rose-600">性别不符</span>
                     ) : null}
@@ -1201,7 +1216,7 @@ function EntriesPanel({
                     </button>
                   </Td>
                 </tr>
-              ))}
+              ); })}
             </tbody>
           </Table>
         )}

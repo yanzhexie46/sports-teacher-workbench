@@ -5,20 +5,21 @@
  */
 
 import { db } from './db';
-import type { ClassRecord, Meet, MeetEvent, Student } from './types';
+import { entryMemberIds, eventKind } from './meetRules';
+import type { ClassRecord, Entry, Meet, MeetEvent, Student } from './types';
 import { classLabel, gradeLabel } from '../lib/format';
 import type { CellValue, SheetSpec } from '../lib/xlsx';
 import type { DocBlock } from '../lib/docx';
 import { bibRange, buildBibs, type BibInfo } from './bib';
 
-const isTeamEvent = (name: string) => /接力|集体|混合|跳长绳|团体/.test(name);
+
 
 interface Bundle {
   meet: Meet;
   events: MeetEvent[];
   classes: Map<number, ClassRecord>;
   students: Map<number, Student>;
-  entries: { eventId: number; studentId: number; classId: number; heat?: number; lane?: number }[];
+  entries: Entry[];
   /** 参赛号码（分队序号 + 班内顺序） */
   bibs: Map<number, BibInfo>;
 }
@@ -29,19 +30,13 @@ async function loadBundle(meetId: number): Promise<Bundle> {
   const events = await db.meetEvents.where('meetId').equals(meetId).toArray();
   const entries = await db.entries.where('eventId').anyOf(events.map((e) => e.id!)).toArray();
   const classIds = [...new Set(entries.map((e) => e.classId))];
-  const studentIds = [...new Set(entries.map((e) => e.studentId))];
+  const studentIds = [...new Set(entries.flatMap(entryMemberIds))];
   const classes = await db.classes.bulkGet(classIds);
   const students = await db.students.bulkGet(studentIds);
   return {
     meet,
     events,
-    entries: entries.map((e) => ({
-      eventId: e.eventId,
-      studentId: e.studentId,
-      classId: e.classId,
-      heat: e.heat,
-      lane: e.lane,
-    })),
+    entries,
     classes: new Map(classes.filter(Boolean).map((c) => [c!.id!, c!])),
     students: new Map(students.filter(Boolean).map((s) => [s!.id!, s!])),
     bibs: await buildBibs(meetId),
@@ -67,7 +62,7 @@ export async function buildSignupSheets(meetId: number): Promise<SignupBuild> {
   const byGradeGender = new Map<string, Map<number, Row>>();
   let overflow = 0;
 
-  for (const e of b.entries) {
+  for (const e of b.entries.flatMap((entry) => entryMemberIds(entry).map((studentId) => ({...entry,studentId})))) {
     const ev = b.events.find((x) => x.id === e.eventId);
     const st = b.students.get(e.studentId);
     const cls = b.classes.get(e.classId);
@@ -75,9 +70,9 @@ export async function buildSignupSheets(meetId: number): Promise<SignupBuild> {
     const key = `${cls.grade}|${st.gender}`;
     const students = byGradeGender.get(key) ?? new Map<number, Row>();
     const row = students.get(st.id!) ?? { student: st, cls, personal: [], team: [] };
-    const bucket = isTeamEvent(ev.name) ? row.team : row.personal;
+    const bucket = eventKind(ev) !== 'individual' ? row.team : row.personal;
     if (bucket.length < 3) bucket.push(ev.name);
-    else if (!isTeamEvent(ev.name)) overflow += 1;
+    else if (eventKind(ev) === 'individual') overflow += 1;
     students.set(st.id!, row);
     byGradeGender.set(key, students);
   }
@@ -185,7 +180,7 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
 
   // 统计口径
   const peopleByClass = new Map<number, { male: Set<number>; female: Set<number> }>();
-  for (const e of b.entries) {
+  for (const e of b.entries.flatMap((entry) => entryMemberIds(entry).map((studentId) => ({...entry,studentId})))) {
     const st = b.students.get(e.studentId);
     if (!st) continue;
     const rec = peopleByClass.get(e.classId) ?? { male: new Set(), female: new Set() };
@@ -246,7 +241,7 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
   for (const ev of activeEvents) {
     let male = 0;
     let female = 0;
-    for (const e of b.entries.filter((x) => x.eventId === ev.id)) {
+    for (const e of b.entries.filter((x) => x.eventId === ev.id).flatMap((entry) => entryMemberIds(entry).map((studentId) => ({...entry,studentId})))) {
       const st = b.students.get(e.studentId);
       if (!st) continue;
       if (st.gender === '男') male += 1;
@@ -325,7 +320,6 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
       const rows: string[][] = [[laneBased ? '道次' : '序号', '号码', '姓名', '单位']];
       const usedLanes = new Set<number>();
       inHeat.forEach((e) => {
-        const st = b.students.get(e.studentId);
         const cls = b.classes.get(e.classId);
         // 道次去重：同组内出现重复或空缺时，补一个没被占用的道次，避免两人共用一道
         let lane = e.lane && !usedLanes.has(e.lane) ? e.lane : 0;
@@ -340,8 +334,8 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
         usedLanes.add(lane);
         rows.push([
           String(lane),
-          b.bibs.get(e.studentId)?.bib ?? '',
-          st?.name ?? '',
+          entryMemberIds(e).map((id) => b.bibs.get(id)?.bib ?? '').join(' / '),
+          entryMemberIds(e).map((id) => b.students.get(id)?.name ?? '').join(' / '),
           cls ? classLabel(cls) : '',
         ]);
       });
