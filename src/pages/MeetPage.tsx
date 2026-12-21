@@ -1,7 +1,8 @@
+import { MeetSchedulePanel } from '../features/meets/MeetSchedulePanel';
 import { ScoringPanel } from '../features/meets/ScoringPanel';
 import { CopyEventsPanel } from '../features/meets/CopyEventsPanel';
 import { MeetMatrixPanel } from '../features/meets/MeetMatrixPanel';
-import { schedulesOverlap } from '../db/meetSchedule';
+import { schedulesOverlap,eventSchedule,hasExactTime,validateEventSchedule } from '../db/meetSchedule';
 import { scoringSummary } from '../db/meetScoring';
 import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
 import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
@@ -36,7 +37,7 @@ import {
   updateEvent,
   teamScores,
 } from '../db/meets';
-import type { Grade, MeetEvent, Student } from '../db/types';
+import type { Grade, Meet, MeetEvent, Student } from '../db/types';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Table, Td, Th } from '../components/ui';
 import { classLabel, gradeLabel, todayISO } from '../lib/format';
 import { downloadCSV, htmlEsc, printDoc } from '../lib/exporters';
@@ -49,22 +50,23 @@ const TABS = [
   { key: 'entries', label: '2 · 报名与编排' },
   { key: 'results', label: '3 · 成绩' },
   { key: 'matrix', label: '兼项矩阵' },
+  { key: 'schedule', label: '赛程' },
 ] as const;
 
 type SheetEntry = EntryRow & { student: Student };
 
-function hasEventTime(event: MeetEvent): boolean {
-  return Boolean(event.eventDate && event.startTime && event.endTime);
+function hasEventTime(event: MeetEvent,meet?: Meet): boolean { return hasExactTime(eventSchedule(event,meet)); }
+function scheduleLabel(event: MeetEvent,meet?: Meet) {
+  const slot=eventSchedule(event,meet);
+  return `${slot.unit ? slot.unit.name+' · ' : ''}${slot.date ?? '日期待定'}${hasExactTime(slot) ? ` ${slot.start}–${slot.end}` : ' · 具体时间待定'} · ${slot.venue || '场地未填'}`;
 }
-
-function eventTimesOverlap(a: MeetEvent, b: MeetEvent): boolean {
-  return schedulesOverlap(a,b);
-}
+function eventTimesOverlap(a: MeetEvent,b: MeetEvent,meet?: Meet): boolean { return schedulesOverlap(a,b,meet); }
 
 async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEvent, studentId: number): Promise<string[]> {
   const conflicts: string[] = [];
+  const meet=await db.meets.get(event.meetId);
   for (const other of events) {
-    if (other.id === event.id || !eventTimesOverlap(event, other)) continue;
+    if (other.id === event.id || !eventTimesOverlap(event, other,meet)) continue;
     const entries = await entriesOfEvent(other.id!);
     if (entries.some((row) => entryMemberIds(row.entry).includes(studentId))) {
       conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
@@ -185,10 +187,10 @@ export default function MeetPage() {
 
   function openScheduleSettings(event: MeetEvent) {
     setScheduleEvent(event);
-    setScheduleDate(event.eventDate ?? '');
+    setScheduleDate(eventSchedule(event,meet).date ?? '');
     setScheduleStart(event.startTime ?? '');
     setScheduleEnd(event.endTime ?? '');
-    setScheduleVenue(event.venue ?? meet?.venue ?? '');
+    setScheduleVenue(event.venue ?? '');
     setScheduleOpen(true);
   }
 
@@ -209,12 +211,13 @@ export default function MeetPage() {
       endTime: scheduleEnd || undefined,
       venue: scheduleVenue.trim() || undefined,
     };
+    try { if(meet) validateEventSchedule(candidate,meet); } catch(e) { alert(e instanceof Error ? e.message : '安排无效');return; }
     const allEvents = await listEvents(scheduleEvent.meetId);
-    const overlaps = allEvents.filter((other) => other.id !== candidate.id && eventTimesOverlap(candidate, other));
+    const overlaps = allEvents.filter((other) => other.id !== candidate.id && eventTimesOverlap(candidate, other,meet));
     const warnings: string[] = [];
     for (const other of overlaps) {
-      const candidateVenue = (candidate.venue || meet?.venue || '').trim().toLocaleLowerCase();
-      const otherVenue = (other.venue || meet?.venue || '').trim().toLocaleLowerCase();
+      const candidateVenue = (eventSchedule(candidate,meet).venue || '').trim().toLocaleLowerCase();
+      const otherVenue = (eventSchedule(other,meet).venue || '').trim().toLocaleLowerCase();
       if (candidateVenue && candidateVenue === otherVenue) {
         warnings.push(`场地冲突：${other.name}（${other.startTime}–${other.endTime}，${other.venue || meet?.venue}）`);
       }
@@ -223,7 +226,7 @@ export default function MeetPage() {
         entriesOfEvent(other.id!),
       ]);
       const otherStudentIds = new Set(otherEntries.flatMap((row) => entryMemberIds(row.entry)));
-      const sharedStudents = candidateEntries.filter((row) => entryMemberIds(row.entry).some((id) => otherStudentIds.has(id)));
+      const sharedStudents = [...new Set(candidateEntries.flatMap(row => entryMemberIds(row.entry)))].filter(id => otherStudentIds.has(id));
       if (sharedStudents.length) {
         warnings.push(`人员冲突：与「${other.name}」有 ${sharedStudents.length} 名相同学生同时参赛`);
       }
@@ -337,16 +340,16 @@ export default function MeetPage() {
         (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
       );
       if (!list.length) {
-        rows.push([ev.name, ev.category, ev.group, ev.eventDate ?? '', hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '', ev.venue || meet?.venue || '', '', '', '', '', '', '']);
+        rows.push([ev.name, ev.category, ev.group, eventSchedule(ev,meet).date ?? '', hasEventTime(ev,meet) ? `${eventSchedule(ev,meet).start}–${eventSchedule(ev,meet).end}` : '具体时间待定', eventSchedule(ev,meet).venue || '', '', '', '', '', '', '']);
       }
       list.forEach((e, i) => {
         rows.push([
           ev.name,
           ev.category,
           ev.group,
-          ev.eventDate ?? '',
-          hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '',
-          ev.venue || meet?.venue || '',
+          eventSchedule(ev,meet).date ?? '',
+          hasEventTime(ev,meet) ? `${eventSchedule(ev,meet).start}–${eventSchedule(ev,meet).end}` : '具体时间待定',
+          eventSchedule(ev,meet).venue || '',
           e.entry.heat ?? '',
           e.entry.lane ?? '',
           i + 1,
@@ -449,9 +452,7 @@ export default function MeetPage() {
             )
             .map(
               ({ ev, e }, i) => {
-                const slot = ev.eventDate
-                  ? `${ev.eventDate}${hasEventTime(ev) ? ` ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
-                  : '';
+                const slot = scheduleLabel(ev,meet);
                 return `<tr><td class="num">${i + 1}</td><td>${htmlEsc(ev.name)}${slot ? `<div class="sub">${htmlEsc(slot)}</div>` : ''}</td><td>${htmlEsc(
                   ev.group,
                 )}</td><td class="num">${e.entry.heat ?? ''}</td><td class="num">${
@@ -475,9 +476,7 @@ export default function MeetPage() {
       const list = [...entries].sort(
         (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
       );
-      const schedule = ev.eventDate
-        ? `${ev.eventDate}${hasEventTime(ev) ? ` · ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
-        : '';
+      const schedule = scheduleLabel(ev,meet);
       if (!list.length)
         return `<h2 class="page">${htmlEsc(ev.name)} · ${htmlEsc(ev.group)}<span class="sub">${htmlEsc([ev.category, schedule].filter(Boolean).join(' · '))}</span></h2><div class="empty">暂无报名</div>`;
       const body = list
@@ -682,7 +681,7 @@ export default function MeetPage() {
                   ? '录入成绩与名次后，积分和团体分会自动计算。'
                   : tab === 'entries'
                     ? '选择项目、班级和学生；报名后可自动安排组次与道次。已安排时段会提示撞项。'
-                    : tab === 'matrix' ? '查看共同运动员、安排避让，并核对具体时段冲突。' : '先从常见项目开始，也可按需要添加单个项目。'
+                    : tab === 'schedule' ? '分配比赛单元、核对预计用时和时段冲突。' : tab === 'matrix' ? '查看共同运动员、安排避让，并核对具体时段冲突。' : '先从常见项目开始，也可按需要添加单个项目。'
                 }
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -773,7 +772,7 @@ export default function MeetPage() {
                         <Td className="font-medium text-slate-900">
                           {e.name}
                           <span className="mt-1 block text-[10px] font-normal text-slate-500">{scoringSummary(e)}</span>
-                          {e.eventDate ? <div className="mt-0.5 text-xs font-normal text-slate-500">{e.eventDate}{hasEventTime(e) ? ` · ${e.startTime}–${e.endTime}` : ''} · {e.venue || meet?.venue || '场地未填'}</div> : null}
+                          <div className="mt-0.5 text-xs font-normal text-slate-500">{scheduleLabel(e,meet)}</div>
                         </Td>
                         <Td className="text-slate-500">{entryCounts?.get(e.id!) ?? 0}</Td>
                         <Td>
@@ -813,9 +812,10 @@ export default function MeetPage() {
             </Card></>
           ) : null}
 
+          {tab === 'schedule' ? <MeetSchedulePanel key={`schedule-${activeMeetId}`} meetId={activeMeetId!} /> : null}
           {tab === 'matrix' ? <MeetMatrixPanel key={`matrix-${activeMeetId}`} meetId={activeMeetId!} /> : null}
           {tab === 'entries' ? (
-            <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} defaultVenue={meet?.venue ?? ''} />
+            <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} meet={meet} />
           ) : null}
 
           {tab === 'results' ? (
@@ -920,7 +920,7 @@ export default function MeetPage() {
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="比赛日期">
-            <Input type="date" value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
+            <Input type="date" disabled={!!scheduleEvent?.unitId} value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
           </Field>
           <Field label="比赛场地">
             <Input value={scheduleVenue} onChange={(e) => setScheduleVenue(e.target.value)} placeholder="沿用运动会场地" />
@@ -1024,13 +1024,13 @@ function EntriesPanel({
   eventId,
   setEventId,
   event,
-  defaultVenue,
+  meet,
 }: {
   events: MeetEvent[];
   eventId: number | null;
   setEventId: (id: number) => void;
   event?: MeetEvent;
-  defaultVenue: string;
+  meet?: Meet;
 }) {
   const currentYear = useLiveQuery(() => getCurrentYear(), []);
   const registrationMeet = useLiveQuery(async () => event ? db.meets.get(event.meetId) : undefined,[event?.meetId]);
@@ -1140,7 +1140,7 @@ function EntriesPanel({
           <div className="mt-2 text-xs text-slate-400">
             每班限报 {event.limitPerClass ?? context?.meet.entryRules?.entriesPerClass ?? '不限'} {grouped ? '队' : '人'} · 本类型每人限报 {event.limitPerPerson ?? (kind === 'individual' ? context?.meet.entryRules?.individualPerPerson : kind === 'relay' ? context?.meet.entryRules?.relayPerPerson : context?.meet.entryRules?.teamPerPerson) ?? '不限'} 项 · 已报{' '}
             {rows?.length ?? 0} {grouped ? '队' : '人'}
-            {event.eventDate ? ` · ${event.eventDate}${hasEventTime(event) ? ` ${event.startTime}–${event.endTime}` : ''} · ${event.venue || defaultVenue || '场地未填'}` : ''}
+            {` · ${scheduleLabel(event,meet)}`}
           </div>
         ) : null}
       </Card>

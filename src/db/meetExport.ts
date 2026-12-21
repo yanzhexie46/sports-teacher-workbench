@@ -1,3 +1,4 @@
+import { eventSchedule,estimateDuration } from './meetSchedule';
 /**
  * 校运会与 121 编排系统之间的衔接：
  * - 报名表（.xlsx）：按 121「统一版」模板的版式生成，可直接导入 121
@@ -202,7 +203,7 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
   blocks.push({ type: 'p', text: '' });
   blocks.push({
     type: 'p',
-    text: '说明：已填写的比赛日期、时间和场地会自动列入本册；未安排的赛次与时间请以编排系统（121）生成的版本为准。',
+    text: '说明：本册由工作台内置编排生成，未定的具体时间和场地请核对后补充；预计用时仅供排程参考。',
     align: 'center',
   });
   blocks.push({ type: 'pageBreak' });
@@ -280,28 +281,29 @@ export async function buildOrderBook(meetId: number): Promise<OrderBookBuild> {
   blocks.push({ type: 'h1', text: '四、竞赛日程表' });
   blocks.push({
     type: 'p',
-    text: '已填写的比赛日期、时间和场地会自动带入；未安排的赛次与时间请以 121 编排结果为准填写。',
+    text: '单元日期、具体时间、场地和预计用时自动带入。未定具体时间的项目仅列单元窗口；预计用时按串行计算，多场地并行需核对。',
   });
-  const scheduleRows: string[][] = [['序号', '项目', '组别', '赛次', '人数', '组数', '日期 / 时间', '场地']];
+  const awaitResults=await db.results.where('eventId').anyOf(b.events.map(event=>event.id!)).toArray();
+  const scheduleRows: string[][] = [['序号', '项目', '组别', '赛次', '人数', '组数', '日期 / 时间', '场地', '比赛单元 / 预计用时']];
   b.events
     .filter((ev) => b.entries.some((e) => e.eventId === ev.id))
     .forEach((ev, i) => {
       const list = b.entries.filter((x) => x.eventId === ev.id);
       const heats = new Set(list.map((x) => x.heat ?? 1));
+      const slot=eventSchedule(ev,b.meet),estimate=estimateDuration(ev,b.entries,awaitResults);
       scheduleRows.push([
         String(i + 1),
         ev.name,
         ev.group,
-        '决赛',
+        ev.rounds === 'prelim-final' ? '预赛 + 决赛' : '决赛',
         String(list.length),
         String(heats.size || 1),
-        ev.eventDate
-          ? `${ev.eventDate}${ev.startTime && ev.endTime ? ` ${ev.startTime}–${ev.endTime}` : ''}`
-          : '',
-        ev.venue || b.meet.venue || '',
+        `${slot.date ?? ''} ${slot.start && slot.end ? `${slot.start}–${slot.end}` : '具体时间待定'}${slot.unit ? `（单元窗口 ${slot.unit.startTime}–${slot.unit.endTime}）` : ''}`,
+        slot.venue || '',
+        `${slot.unit?.name ?? '未分配'} / ${Number(estimate.minutes.toFixed(1))} 分钟；${estimate.detail}`,
       ]);
     });
-  blocks.push({ type: 'table', rows: scheduleRows, widths: [7, 26, 17, 9, 8, 8, 25, 18] });
+  blocks.push({ type: 'table', rows: scheduleRows, widths: [5, 18, 13, 12, 6, 6, 25, 15, 25] });
   blocks.push({ type: 'pageBreak' });
 
   // 五、竞赛分组表（径赛按道次，田赛/趣味按出场序号）

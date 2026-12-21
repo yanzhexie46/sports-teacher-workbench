@@ -25,11 +25,11 @@ export async function copyEvents(meetId: number,sourceGroup: string,targets: Cop
     if (!sources.length) throw new Error('源组别没有符合筛选的项目');
     const result = {added:0,skipped:0,overwritten:0};
     for (const target of unique) for (const source of sources) {
-      const patch: Omit<MeetEvent,'id'|'meetId'> = {name:source.name,category:source.category,eventType:source.eventType,rounds:source.rounds,attempts:source.attempts,direction:source.direction,group:target.group,grade:target.grade};
+      const patch: Omit<MeetEvent,'id'|'meetId'> = {name:source.name,category:source.category,eventType:source.eventType,rounds:source.rounds,attempts:source.attempts,minutesPerHeat:source.minutesPerHeat,minutesPerAthlete:source.minutesPerAthlete,direction:source.direction,group:target.group,grade:target.grade};
       if (options.limits) Object.assign(patch,{limitPerClass:source.limitPerClass,limitPerPerson:source.limitPerPerson});
       if (options.scoring) Object.assign(patch,{pointsTable:source.pointsTable,placesAwarded:source.placesAwarded,teamMultiplier:source.teamMultiplier});
       if (options.venue) patch.venue = source.venue;
-      if (options.times) Object.assign(patch,{eventDate:source.eventDate,startTime:source.startTime,endTime:source.endTime});
+      if (options.times) Object.assign(patch,{unitId:source.unitId,eventDate:source.eventDate,startTime:source.startTime,endTime:source.endTime});
       const identity = key({...source,group:target.group});
       const existing = all.filter((event) => key(event) === identity);
       if (existing.length && options.policy === 'skip') { result.skipped++;continue; }

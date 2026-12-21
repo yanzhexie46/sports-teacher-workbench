@@ -1,3 +1,4 @@
+import { validateEventSchedule } from './meetSchedule';
 import { NINE_POINTS, scoreFor, validateScoring } from './meetScoring';
 import { entryMemberIds, validateEntry, type EntryCandidate, type EntryValidation } from './meetRules';
 import { loadEntryContext } from './meetEntryContext';
@@ -27,6 +28,9 @@ export function listEvents(meetId: number) {
 }
 
 export async function addEvent(input: Omit<MeetEvent, 'id'>): Promise<number> {
+  const meet = await db.meets.get(input.meetId);
+  if (!meet) throw new Error('运动会不存在');
+  if (input.unitId || input.minutesPerHeat !== undefined || input.minutesPerAthlete !== undefined || input.startTime || input.endTime) validateEventSchedule(input,meet);
   // 新建项目时从校记录榜带入已有记录（不覆盖手工填的值）
   const rec = await db.records
     .filter((r) => r.eventName === input.name && r.group === input.group)
@@ -43,10 +47,15 @@ export async function addEvent(input: Omit<MeetEvent, 'id'>): Promise<number> {
 
 /** 改项目设置（记录、达标、限额等）；改了记录/达标后，已有成绩需要重算积分 */
 export async function updateEvent(eventId: number, patch: Partial<MeetEvent>): Promise<void> {
-  await db.transaction('rw', db.meetEvents, db.results, db.records, async () => {
+  await db.transaction('rw', db.meets, db.meetEvents, db.results, db.records, async () => {
     const current = await db.meetEvents.get(eventId);
     if (!current) throw new Error('项目不存在');
     validateScoring({...current,...patch});
+    if (['unitId','eventDate','startTime','endTime','venue','minutesPerHeat','minutesPerAthlete'].some(key => key in patch)) {
+      const meet = await db.meets.get(current.meetId);
+      if (!meet) throw new Error('运动会不存在');
+      validateEventSchedule({...current,...patch},meet);
+    }
     await db.meetEvents.update(eventId, patch);
     if (['record','level2','direction','pointsTable','placesAwarded','teamMultiplier'].some((key) => key in patch)) await recalcEventPoints(eventId);
     if ('record' in patch) await syncRecordFromEvent({...current,...patch});

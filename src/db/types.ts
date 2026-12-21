@@ -200,6 +200,8 @@ export interface MeetEntryRules {
   entriesPerClass?: number;
 }
 
+export interface MeetUnit { id: string; name: string; date: string; startTime: string; endTime: string; venue?: string }
+
 export interface Meet {
   id?: number;
   name: string;
@@ -209,6 +211,7 @@ export interface Meet {
   venue?: string;
   groups?: string;
   entryRules?: MeetEntryRules;
+  units?: MeetUnit[];
 }
 
 export interface MeetEvent {
@@ -225,6 +228,10 @@ export interface MeetEvent {
   pointsTable?: number[];
   placesAwarded?: number;
   teamMultiplier?: 1 | 2 | 3;
+  unitId?: string;
+  minutesPerHeat?: number;
+  /** Includes all attempts for one athlete, not the duration of a single attempt. */
+  minutesPerAthlete?: number;
   group: string;
   /** 参赛年级：项目按年级分开比赛（七年级只跟七年级比） */
   grade?: number;
