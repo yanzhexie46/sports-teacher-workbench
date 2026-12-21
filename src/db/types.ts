@@ -190,6 +190,18 @@ export interface FitnessTest {
   testedAt: string;
 }
 
+export interface MeetEntryRules {
+  athletesPerClass?: number;
+  malePerClass?: number;
+  femalePerClass?: number;
+  individualPerPerson?: number;
+  relayPerPerson?: number;
+  teamPerPerson?: number;
+  entriesPerClass?: number;
+}
+
+export interface MeetUnit { id: string; name: string; date: string; startTime: string; endTime: string; venue?: string }
+
 export interface Meet {
   id?: number;
   name: string;
@@ -198,6 +210,8 @@ export interface Meet {
   endDate: string;
   venue?: string;
   groups?: string;
+  entryRules?: MeetEntryRules;
+  units?: MeetUnit[];
 }
 
 export interface MeetEvent {
@@ -206,11 +220,18 @@ export interface MeetEvent {
   name: string;
   category: '径赛' | '田赛' | '趣味';
   /** 田径项目的成绩采集方式；老数据未填写时按 category 推断 */
-  eventType?: 'track' | 'relay' | 'field-distance' | 'field-height';
+  eventType?: 'track' | 'relay' | 'team' | 'field-distance' | 'field-height';
   /** 径赛轮次；首轮支持预赛与决赛 */
   rounds?: 'single' | 'prelim-final';
   /** 远度田赛每名运动员的试投/试跳次数 */
   attempts?: number;
+  pointsTable?: number[];
+  placesAwarded?: number;
+  teamMultiplier?: 1 | 2 | 3;
+  unitId?: string;
+  minutesPerHeat?: number;
+  /** Includes all attempts for one athlete, not the duration of a single attempt. */
+  minutesPerAthlete?: number;
   group: string;
   /** 参赛年级：项目按年级分开比赛（七年级只跟七年级比） */
   grade?: number;
@@ -237,6 +258,8 @@ export interface Entry {
   studentId: number;
   /** 接力队成员名单；studentId 为队长，用于兼容既有成绩与档案关联 */
   relayMembers?: number[];
+  /** General collective members; legacy relayMembers remains readable. */
+  members?: number[];
   classId: number;
   seed?: number;
   /** 径赛分组 / 道次，可在秩序册里编排 */

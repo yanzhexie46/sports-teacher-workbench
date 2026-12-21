@@ -1,3 +1,12 @@
+import { MeetSchedulePanel } from '../features/meets/MeetSchedulePanel';
+import { ScoringPanel } from '../features/meets/ScoringPanel';
+import { CopyEventsPanel } from '../features/meets/CopyEventsPanel';
+import { MeetMatrixPanel } from '../features/meets/MeetMatrixPanel';
+import { schedulesOverlap,eventSchedule,hasExactTime,validateEventSchedule } from '../db/meetSchedule';
+import { scoringSummary } from '../db/meetScoring';
+import { MeetRulesPanel } from '../features/meets/MeetRulesPanel';
+import { entryMemberIds, eventKind, validateEntry } from '../db/meetRules';
+import { loadEntryContext } from '../db/meetEntryContext';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useScopedQuery as useLiveQuery } from '../lib/useScopedQuery';
@@ -28,7 +37,7 @@ import {
   updateEvent,
   teamScores,
 } from '../db/meets';
-import type { Grade, MeetEvent, Student } from '../db/types';
+import type { Grade, Meet, MeetEvent, Student } from '../db/types';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Table, Td, Th } from '../components/ui';
 import { classLabel, gradeLabel, todayISO } from '../lib/format';
 import { downloadCSV, htmlEsc, printDoc } from '../lib/exporters';
@@ -40,25 +49,26 @@ const TABS = [
   { key: 'events', label: '1 · 项目' },
   { key: 'entries', label: '2 · 报名与编排' },
   { key: 'results', label: '3 · 成绩' },
+  { key: 'matrix', label: '兼项矩阵' },
+  { key: 'schedule', label: '赛程' },
 ] as const;
 
 type SheetEntry = EntryRow & { student: Student };
 
-function hasEventTime(event: MeetEvent): boolean {
-  return Boolean(event.eventDate && event.startTime && event.endTime);
+function hasEventTime(event: MeetEvent,meet?: Meet): boolean { return hasExactTime(eventSchedule(event,meet)); }
+function scheduleLabel(event: MeetEvent,meet?: Meet) {
+  const slot=eventSchedule(event,meet);
+  return `${slot.unit ? slot.unit.name+' · ' : ''}${slot.date ?? '日期待定'}${hasExactTime(slot) ? ` ${slot.start}–${slot.end}` : ' · 具体时间待定'} · ${slot.venue || '场地未填'}`;
 }
-
-function eventTimesOverlap(a: MeetEvent, b: MeetEvent): boolean {
-  return hasEventTime(a) && hasEventTime(b) && a.eventDate === b.eventDate &&
-    a.startTime! < b.endTime! && b.startTime! < a.endTime!;
-}
+function eventTimesOverlap(a: MeetEvent,b: MeetEvent,meet?: Meet): boolean { return schedulesOverlap(a,b,meet); }
 
 async function findStudentScheduleConflicts(events: MeetEvent[], event: MeetEvent, studentId: number): Promise<string[]> {
   const conflicts: string[] = [];
+  const meet=await db.meets.get(event.meetId);
   for (const other of events) {
-    if (other.id === event.id || !eventTimesOverlap(event, other)) continue;
+    if (other.id === event.id || !eventTimesOverlap(event, other,meet)) continue;
     const entries = await entriesOfEvent(other.id!);
-    if (entries.some((row) => row.entry.studentId === studentId || row.entry.relayMembers?.includes(studentId))) {
+    if (entries.some((row) => entryMemberIds(row.entry).includes(studentId))) {
       conflicts.push(`${other.name}（${other.startTime}–${other.endTime}）`);
     }
   }
@@ -143,6 +153,7 @@ export default function MeetPage() {
   const [scheduleEnd, setScheduleEnd] = useState('');
   const [scheduleVenue, setScheduleVenue] = useState('');
   const [evName, setEvName] = useState('50 米');
+  const [evKind,setEvKind] = useState<'auto'|'individual'|'relay'|'team'>('auto');
   const [evCategory, setEvCategory] = useState<MeetEvent['category']>('径赛');
   const [evGrade, setEvGrade] = useState<Grade>(7);
   const [evGender, setEvGender] = useState<'男子' | '女子'>('男子');
@@ -176,10 +187,10 @@ export default function MeetPage() {
 
   function openScheduleSettings(event: MeetEvent) {
     setScheduleEvent(event);
-    setScheduleDate(event.eventDate ?? '');
+    setScheduleDate(eventSchedule(event,meet).date ?? '');
     setScheduleStart(event.startTime ?? '');
     setScheduleEnd(event.endTime ?? '');
-    setScheduleVenue(event.venue ?? meet?.venue ?? '');
+    setScheduleVenue(event.venue ?? '');
     setScheduleOpen(true);
   }
 
@@ -200,12 +211,13 @@ export default function MeetPage() {
       endTime: scheduleEnd || undefined,
       venue: scheduleVenue.trim() || undefined,
     };
+    try { if(meet) validateEventSchedule(candidate,meet); } catch(e) { alert(e instanceof Error ? e.message : '安排无效');return; }
     const allEvents = await listEvents(scheduleEvent.meetId);
-    const overlaps = allEvents.filter((other) => other.id !== candidate.id && eventTimesOverlap(candidate, other));
+    const overlaps = allEvents.filter((other) => other.id !== candidate.id && eventTimesOverlap(candidate, other,meet));
     const warnings: string[] = [];
     for (const other of overlaps) {
-      const candidateVenue = (candidate.venue || meet?.venue || '').trim().toLocaleLowerCase();
-      const otherVenue = (other.venue || meet?.venue || '').trim().toLocaleLowerCase();
+      const candidateVenue = (eventSchedule(candidate,meet).venue || '').trim().toLocaleLowerCase();
+      const otherVenue = (eventSchedule(other,meet).venue || '').trim().toLocaleLowerCase();
       if (candidateVenue && candidateVenue === otherVenue) {
         warnings.push(`场地冲突：${other.name}（${other.startTime}–${other.endTime}，${other.venue || meet?.venue}）`);
       }
@@ -213,8 +225,8 @@ export default function MeetPage() {
         entriesOfEvent(candidate.id!),
         entriesOfEvent(other.id!),
       ]);
-      const otherStudentIds = new Set(otherEntries.map((row) => row.entry.studentId));
-      const sharedStudents = candidateEntries.filter((row) => otherStudentIds.has(row.entry.studentId));
+      const otherStudentIds = new Set(otherEntries.flatMap((row) => entryMemberIds(row.entry)));
+      const sharedStudents = [...new Set(candidateEntries.flatMap(row => entryMemberIds(row.entry)))].filter(id => otherStudentIds.has(id));
       if (sharedStudents.length) {
         warnings.push(`人员冲突：与「${other.name}」有 ${sharedStudents.length} 名相同学生同时参赛`);
       }
@@ -250,8 +262,8 @@ export default function MeetPage() {
       meetId: activeMeetId,
       name: evName,
       category: evCategory,
-      eventType: evCategory === '田赛' ? (evName === '跳高' ? 'field-height' : 'field-distance') : evName.includes('接力') ? 'relay' : 'track',
-      rounds: evCategory === '径赛' ? 'prelim-final' : 'single',
+      eventType: evKind === 'team' ? 'team' : evKind === 'relay' || (evKind === 'auto' && evName.includes('接力')) ? 'relay' : evCategory === '田赛' ? (evName === '跳高' ? 'field-height' : 'field-distance') : 'track',
+      rounds: evKind !== 'team' && evCategory === '径赛' ? 'prelim-final' : 'single',
       attempts: evCategory === '田赛' && evName !== '跳高' ? 3 : undefined,
       group: `${gradeLabel(evGrade)}${evGender}`,
       grade: evGrade,
@@ -328,16 +340,16 @@ export default function MeetPage() {
         (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
       );
       if (!list.length) {
-        rows.push([ev.name, ev.category, ev.group, ev.eventDate ?? '', hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '', ev.venue || meet?.venue || '', '', '', '', '', '', '']);
+        rows.push([ev.name, ev.category, ev.group, eventSchedule(ev,meet).date ?? '', hasEventTime(ev,meet) ? `${eventSchedule(ev,meet).start}–${eventSchedule(ev,meet).end}` : '具体时间待定', eventSchedule(ev,meet).venue || '', '', '', '', '', '', '']);
       }
       list.forEach((e, i) => {
         rows.push([
           ev.name,
           ev.category,
           ev.group,
-          ev.eventDate ?? '',
-          hasEventTime(ev) ? `${ev.startTime}–${ev.endTime}` : '',
-          ev.venue || meet?.venue || '',
+          eventSchedule(ev,meet).date ?? '',
+          hasEventTime(ev,meet) ? `${eventSchedule(ev,meet).start}–${eventSchedule(ev,meet).end}` : '具体时间待定',
+          eventSchedule(ev,meet).venue || '',
           e.entry.heat ?? '',
           e.entry.lane ?? '',
           i + 1,
@@ -440,9 +452,7 @@ export default function MeetPage() {
             )
             .map(
               ({ ev, e }, i) => {
-                const slot = ev.eventDate
-                  ? `${ev.eventDate}${hasEventTime(ev) ? ` ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
-                  : '';
+                const slot = scheduleLabel(ev,meet);
                 return `<tr><td class="num">${i + 1}</td><td>${htmlEsc(ev.name)}${slot ? `<div class="sub">${htmlEsc(slot)}</div>` : ''}</td><td>${htmlEsc(
                   ev.group,
                 )}</td><td class="num">${e.entry.heat ?? ''}</td><td class="num">${
@@ -466,9 +476,7 @@ export default function MeetPage() {
       const list = [...entries].sort(
         (a, b) => (a.entry.heat ?? 99) - (b.entry.heat ?? 99) || (a.entry.lane ?? 99) - (b.entry.lane ?? 99),
       );
-      const schedule = ev.eventDate
-        ? `${ev.eventDate}${hasEventTime(ev) ? ` · ${ev.startTime}–${ev.endTime}` : ''} · ${ev.venue || meet?.venue || '场地未填'}`
-        : '';
+      const schedule = scheduleLabel(ev,meet);
       if (!list.length)
         return `<h2 class="page">${htmlEsc(ev.name)} · ${htmlEsc(ev.group)}<span class="sub">${htmlEsc([ev.category, schedule].filter(Boolean).join(' · '))}</span></h2><div class="empty">暂无报名</div>`;
       const body = list
@@ -646,7 +654,7 @@ export default function MeetPage() {
             </div>
           </Card>
 
-          <div className="mb-4 flex gap-1 border-b border-slate-200">
+          <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -655,8 +663,8 @@ export default function MeetPage() {
                 onClick={() => setTab(t.key)}
                 className={
                   tab === t.key
-                    ? 'border-b-2 border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600'
-                    : 'border-b-2 border-transparent px-4 py-2 text-sm text-slate-500 hover:text-slate-800'
+                    ? 'shrink-0 whitespace-nowrap border-b-2 border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600'
+                    : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-2 text-sm text-slate-500 hover:text-slate-800'
                 }
               >
                 {t.label}
@@ -673,7 +681,7 @@ export default function MeetPage() {
                   ? '录入成绩与名次后，积分和团体分会自动计算。'
                   : tab === 'entries'
                     ? '选择项目、班级和学生；报名后可自动安排组次与道次。已安排时段会提示撞项。'
-                    : '先从常见项目开始，也可按需要添加单个项目。'
+                    : tab === 'schedule' ? '分配比赛单元、核对预计用时和时段冲突。' : tab === 'matrix' ? '查看共同运动员、安排避让，并核对具体时段冲突。' : '先从常见项目开始，也可按需要添加单个项目。'
                 }
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -704,6 +712,8 @@ export default function MeetPage() {
           ) : null}
 
           {tab === 'events' ? (
+            <><ScoringPanel key={activeMeetId} meetId={activeMeetId!} events={events ?? []} />
+            <CopyEventsPanel key={`copy-${activeMeetId}`} meetId={activeMeetId!} events={events ?? []} />
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3.5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -761,7 +771,8 @@ export default function MeetPage() {
                       <tr key={e.id} className="hover:bg-slate-50/70">
                         <Td className="font-medium text-slate-900">
                           {e.name}
-                          {e.eventDate ? <div className="mt-0.5 text-xs font-normal text-slate-500">{e.eventDate}{hasEventTime(e) ? ` · ${e.startTime}–${e.endTime}` : ''} · {e.venue || meet?.venue || '场地未填'}</div> : null}
+                          <span className="mt-1 block text-[10px] font-normal text-slate-500">{scoringSummary(e)}</span>
+                          <div className="mt-0.5 text-xs font-normal text-slate-500">{scheduleLabel(e,meet)}</div>
                         </Td>
                         <Td className="text-slate-500">{entryCounts?.get(e.id!) ?? 0}</Td>
                         <Td>
@@ -798,11 +809,13 @@ export default function MeetPage() {
                   ))}
                 </div>
               )}
-            </Card>
+            </Card></>
           ) : null}
 
+          {tab === 'schedule' ? <MeetSchedulePanel key={`schedule-${activeMeetId}`} meetId={activeMeetId!} /> : null}
+          {tab === 'matrix' ? <MeetMatrixPanel key={`matrix-${activeMeetId}`} meetId={activeMeetId!} /> : null}
           {tab === 'entries' ? (
-            <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} defaultVenue={meet?.venue ?? ''} />
+            <EntriesPanel events={events ?? []} eventId={eventId} setEventId={setEventId} event={activeEvent} meet={meet} />
           ) : null}
 
           {tab === 'results' ? (
@@ -907,7 +920,7 @@ export default function MeetPage() {
       >
         <div className="grid grid-cols-2 gap-3">
           <Field label="比赛日期">
-            <Input type="date" value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
+            <Input type="date" disabled={!!scheduleEvent?.unitId} value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)} />
           </Field>
           <Field label="比赛场地">
             <Input value={scheduleVenue} onChange={(e) => setScheduleVenue(e.target.value)} placeholder="沿用运动会场地" />
@@ -946,6 +959,7 @@ export default function MeetPage() {
               <option value="趣味">趣味</option>
             </Select>
           </Field>
+          <Field label="报名类型"><Select aria-label="报名类型" value={evKind} onChange={(e) => setEvKind(e.target.value as typeof evKind)}><option value="auto">按项目识别</option><option value="individual">个人</option><option value="relay">四人接力</option><option value="team">集体（至少两人）</option></Select></Field>
           <Field label="参赛年级">
             <Select value={evGrade} onChange={(e) => setEvGrade(Number(e.target.value) as Grade)}>
               <option value={7}>七年级</option>
@@ -1010,18 +1024,20 @@ function EntriesPanel({
   eventId,
   setEventId,
   event,
-  defaultVenue,
+  meet,
 }: {
   events: MeetEvent[];
   eventId: number | null;
   setEventId: (id: number) => void;
   event?: MeetEvent;
-  defaultVenue: string;
+  meet?: Meet;
 }) {
   const currentYear = useLiveQuery(() => getCurrentYear(), []);
+  const registrationMeet = useLiveQuery(async () => event ? db.meets.get(event.meetId) : undefined,[event?.meetId]);
+  const registrationYearId = registrationMeet?.yearId ?? currentYear?.id;
   const allClasses = useLiveQuery(
-    async () => (currentYear?.id ? listClasses(currentYear.id) : []),
-    [currentYear?.id],
+    async () => (registrationYearId ? listClasses(registrationYearId) : []),
+    [registrationYearId],
   );
   // 项目按年级分开比赛：只列该年级的班
   const classes = (allClasses ?? []).filter((c) => !event?.grade || c.grade === event.grade);
@@ -1035,10 +1051,14 @@ function EntriesPanel({
     async () => (eventId ? entriesOfEvent(eventId) : []),
     [eventId],
   );
+  const context = useLiveQuery(() => event ? loadEntryContext(event.meetId) : Promise.resolve(undefined), [event?.meetId]);
+  const kind = eventKind(event);
+  const grouped = kind !== 'individual';
   const [message, setMessage] = useState('');
   const [pick, setPick] = useState('');
   const [relayPicks, setRelayPicks] = useState<string[]>([]);
   const [round, setRound] = useState<'prelim' | 'final'>('prelim');
+  useEffect(() => { setPick('');setRelayPicks([]); },[eventId,activeClassId]);
   const useRounds = event?.rounds === 'prelim-final';
 
   const needGender = event?.group.includes('男子')
@@ -1046,18 +1066,18 @@ function EntriesPanel({
     : event?.group.includes('女子')
       ? '女'
       : null;
-  const entered = new Set((rows ?? []).flatMap((r) => r.entry.relayMembers ?? [r.entry.studentId]));
+  const entered = new Set((rows ?? []).flatMap((r) => entryMemberIds(r.entry)));
 
   async function handleAdd() {
-    if (!event?.id || !activeClassId || !pick) return;
-    const studentIds = event.eventType === 'relay' ? relayPicks.map(Number) : [Number(pick)];
+    if (!event?.id || !activeClassId || !context || (!grouped && !pick)) return;
+    const studentIds = grouped ? relayPicks.map(Number) : [Number(pick)];
     if (event.eventType === 'relay' && studentIds.length !== 4) { setMessage('接力项目请选择 4 名队员。'); return; }
     const conflictLists = await Promise.all(studentIds.map((studentId) => findStudentScheduleConflicts(events, event, studentId)));
     const conflicts = [...new Set(conflictLists.flat())];
     if (conflicts.length && !confirm(`队员中有人已报名同一时段的项目：\n${conflicts.join('\n')}\n\n仍要继续报名吗？`)) return;
-    const res = await addEntry({ event, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId: activeClassId });
+    const res = await addEntry({ event, studentId: studentIds[0], relayMembers: kind === 'relay' ? studentIds : undefined, members: kind === 'team' ? studentIds : undefined, classId: activeClassId });
     const memberNames = studentIds.map((id) => roster?.find((row) => row.student.id === id)?.student.name).filter(Boolean).join('、');
-    setMessage(res.ok ? `已报名${event.eventType === 'relay' ? '接力队' : ''}：${memberNames}` : res.message);
+    setMessage(res.ok ? `已报名${grouped ? '队伍' : ''}：${memberNames}` : res.message);
     setPick('');
     setRelayPicks([]);
   }
@@ -1068,6 +1088,7 @@ function EntriesPanel({
 
   return (
     <div className="space-y-4">
+      {event ? <MeetRulesPanel key={event.meetId} meetId={event.meetId} /> : null}
       <Card className="p-4">
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="项目">
@@ -1088,10 +1109,10 @@ function EntriesPanel({
               ))}
             </Select>
           </Field>
-          {event?.eventType === 'relay' ? <fieldset className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-xs font-medium text-slate-600">选择 4 名接力队员</legend>
+          {grouped ? <fieldset className="max-h-52 overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-medium text-slate-600">{kind === 'relay' ? '选择 4 名接力队员' : '选择至少 2 名集体队员'}</legend>
             <div className="space-y-1">{(roster ?? []).filter((row) => !needGender || row.student.gender === needGender).map((row) => <label key={row.student.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
-              <input type="checkbox" checked={relayPicks.includes(String(row.student.id))} disabled={entered.has(row.student.id!) || (relayPicks.length >= 4 && !relayPicks.includes(String(row.student.id)))} onChange={(e) => setRelayPicks((previous) => e.target.checked ? [...previous, String(row.student.id)] : previous.filter((id) => id !== String(row.student.id)))} />
+              <input type="checkbox" checked={relayPicks.includes(String(row.student.id))} disabled={entered.has(row.student.id!) || (kind === 'relay' && relayPicks.length >= 4 && !relayPicks.includes(String(row.student.id)))} onChange={(e) => setRelayPicks((previous) => e.target.checked ? [...previous, String(row.student.id)] : previous.filter((id) => id !== String(row.student.id)))} />
               <span>{row.enrollment.classNo} 号 · {row.student.name}</span>{entered.has(row.student.id!) ? <span className="text-xs text-slate-400">已报</span> : null}
             </label>)}</div>
           </fieldset> : <Field label="学生">
@@ -1108,7 +1129,7 @@ function EntriesPanel({
             </Select>
           </Field>}
           <div className="flex items-end">
-            <Button onClick={handleAdd} disabled={event?.eventType === 'relay' ? relayPicks.length !== 4 : !pick}>
+            <Button onClick={handleAdd} disabled={!context || !roster || (kind === 'relay' ? relayPicks.length !== 4 : kind === 'team' ? relayPicks.length < 2 : !pick)}>
               <Plus size={16} />
               报名
             </Button>
@@ -1117,9 +1138,9 @@ function EntriesPanel({
         {message ? <div role="status" aria-live="polite" className="mt-2 text-xs text-slate-500">{message}</div> : null}
         {event ? (
           <div className="mt-2 text-xs text-slate-400">
-            每班限报 {event.limitPerClass ?? '不限'} 人 · 每人限报 {event.limitPerPerson ?? '不限'} 项 · 已报{' '}
-            {rows?.length ?? 0} 人
-            {event.eventDate ? ` · ${event.eventDate}${hasEventTime(event) ? ` ${event.startTime}–${event.endTime}` : ''} · ${event.venue || defaultVenue || '场地未填'}` : ''}
+            每班限报 {event.limitPerClass ?? context?.meet.entryRules?.entriesPerClass ?? '不限'} {grouped ? '队' : '人'} · 本类型每人限报 {event.limitPerPerson ?? (kind === 'individual' ? context?.meet.entryRules?.individualPerPerson : kind === 'relay' ? context?.meet.entryRules?.relayPerPerson : context?.meet.entryRules?.teamPerPerson) ?? '不限'} 项 · 已报{' '}
+            {rows?.length ?? 0} {grouped ? '队' : '人'}
+            {` · ${scheduleLabel(event,meet)}`}
           </div>
         ) : null}
       </Card>
@@ -1178,11 +1199,14 @@ function EntriesPanel({
               </tr>
             </thead>
             <tbody>
-              {(rows ?? []).map((r) => (
-                <tr key={r.entry.id}>
+              {(rows ?? []).map((r) => {
+                const issues = context && event ? validateEntry({...r.entry,event},context).issues : [];
+                return (
+                <tr key={r.entry.id} className={issues.length ? 'bg-rose-50' : undefined}>
                   <Td className="text-slate-600">{r.cls ? classLabel(r.cls) : '—'}</Td>
                   <Td className="font-medium text-slate-900">
-                    {event?.eventType === 'relay' ? r.teamMembers?.map((student) => student.name).join(' / ') ?? '接力队' : r.student?.name ?? '—'}
+                    {grouped ? r.teamMembers?.map((student) => student.name).join(' / ') ?? '队伍' : r.student?.name ?? '—'}
+                    {issues.length ? <span role="note" className="mt-1 block text-xs font-normal text-rose-700">{issues.map((row) => row.message).join('；')}</span> : null}
                     {needGender && r.student && r.student.gender !== needGender ? (
                       <span className="ml-2 text-[11px] font-normal text-rose-600">性别不符</span>
                     ) : null}
@@ -1201,7 +1225,7 @@ function EntriesPanel({
                     </button>
                   </Td>
                 </tr>
-              ))}
+              ); })}
             </tbody>
           </Table>
         )}
@@ -1225,6 +1249,8 @@ function ResultsPanel({
 }) {
   const [round, setRound] = useState<'prelim' | 'final'>('final');
   const [roundMessage, setRoundMessage] = useState('');
+  const [resultError,setResultError] = useState('');
+  async function saveScore(input: Parameters<typeof saveResult>[0]) { try { await saveResult(input);setResultError(''); } catch (e) { setResultError(e instanceof Error ? e.message : '成绩保存失败'); } }
   const rows = useLiveQuery(
     async () => (eventId ? entriesOfEvent(eventId) : []),
     [eventId],
@@ -1266,7 +1292,8 @@ function ResultsPanel({
             {round === 'prelim' ? <Button variant="secondary" onClick={async () => { const count = await advanceToFinal(eventId!, 2, 2); setRoundMessage(`已按每组前 2 名 + 最快 2 名标记 ${count} 名晋级者；请核对后安排决赛。`); }}>自动标记晋级</Button> : null}
           </> : null}
         </div>
-        <p className="mt-2 text-xs text-slate-400">{round === 'prelim' ? '预赛录入后可按每组前二名及最快成绩自动标记晋级者；预赛不计团体分。' : '决赛名次填 1–8，积分按 9/7/6/5/4/3/2/1 自动计算。'}</p>
+        <p className="mt-2 text-xs text-slate-400">{round === 'prelim' ? '预赛录入后可按每组前二名及最快成绩自动标记晋级者；预赛不计团体分。' : `决赛按项目设置计算：${scoringSummary(event ?? {})}；预赛晋级与计分名额分开。`}</p>
+        {resultError ? <p role="alert" className="mt-2 text-sm text-rose-700">{resultError}</p> : null}
         {roundMessage ? <p role="status" className="mt-2 text-xs text-indigo-700">{roundMessage}</p> : null}
       </Card>
 
@@ -1303,7 +1330,7 @@ function ResultsPanel({
                           if (e.target.value.trim() === (res?.attempts?.[attemptIndex] ?? '')) return;
                           const attempts = [...(res?.attempts ?? ['', '', ''])];
                           attempts[attemptIndex] = e.target.value.trim();
-                          void saveResult({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
+                          void saveScore({ eventId: eventId!, studentId: r.entry.studentId, attempts, rank: res?.rank, event });
                         }} />
                       </Td>)}
                       <Td className="font-medium">{res?.result ?? '—'}</Td>
@@ -1317,7 +1344,7 @@ function ResultsPanel({
                           if (!event) return;
                           const value = e.target.value.trim();
                           if (value === (round === 'prelim' ? res?.qualifyingResult ?? '' : res?.result ?? '')) return;
-                          void saveResult({
+                          void saveScore({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
                             result: value || undefined,
@@ -1334,7 +1361,7 @@ function ResultsPanel({
                         key={`${eventId}-${round}-${r.entry.studentId}-rank`}
                         type="number"
                         min={1}
-                        max={8}
+                        step={1}
                         defaultValue={(round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? ''}
                         placeholder="—"
                         className="w-20 py-1 text-sm"
@@ -1342,7 +1369,7 @@ function ResultsPanel({
                           if (!event) return;
                           const raw = e.target.value.trim();
                           if (raw === String((round === 'prelim' ? res?.qualifyingRank : res?.rank) ?? '')) return;
-                          void saveResult({
+                          void saveScore({
                             eventId: eventId!,
                             studentId: r.entry.studentId,
                             result: round === 'prelim' ? res?.qualifyingResult : res?.result,
@@ -1356,6 +1383,7 @@ function ResultsPanel({
                     </Td>
                     <Td>
                       <span className="font-medium text-slate-800">{round === 'prelim' ? (res?.qualified ? <Badge tone="green">已晋级</Badge> : res?.qualifyingRank ? '待定' : '—') : res?.points ?? '—'}</span>
+                      {round === 'final' && (event?.teamMultiplier ?? 1) > 1 ? <span className="ml-1 text-xs text-indigo-600">项目 ×{event?.teamMultiplier}</span> : null}
                       {(res?.multiplier ?? 1) > 1 ? (
                         <span className="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-600">
                           ×2

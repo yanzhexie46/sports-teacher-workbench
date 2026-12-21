@@ -1,16 +1,11 @@
+import { validateEventSchedule } from './meetSchedule';
+import { NINE_POINTS, scoreFor, validateScoring } from './meetScoring';
+import { entryMemberIds, validateEntry, type EntryCandidate, type EntryValidation } from './meetRules';
+import { loadEntryContext } from './meetEntryContext';
 import { db } from './db';
 import type { ClassRecord, Entry, Meet, MeetEvent, ResultRecord, SchoolRecord, Student } from './types';
 
-export const POINTS_BY_RANK: Record<number, number> = {
-  1: 9,
-  2: 7,
-  3: 6,
-  4: 5,
-  5: 4,
-  6: 3,
-  7: 2,
-  8: 1,
-};
+export const POINTS_BY_RANK: Record<number,number> = Object.fromEntries(NINE_POINTS.map((value,index) => [index + 1,value]));
 
 export function listMeets() {
   return db.meets.toArray();
@@ -33,6 +28,9 @@ export function listEvents(meetId: number) {
 }
 
 export async function addEvent(input: Omit<MeetEvent, 'id'>): Promise<number> {
+  const meet = await db.meets.get(input.meetId);
+  if (!meet) throw new Error('运动会不存在');
+  if (input.unitId || input.minutesPerHeat !== undefined || input.minutesPerAthlete !== undefined || input.startTime || input.endTime) validateEventSchedule(input,meet);
   // 新建项目时从校记录榜带入已有记录（不覆盖手工填的值）
   const rec = await db.records
     .filter((r) => r.eventName === input.name && r.group === input.group)
@@ -49,15 +47,19 @@ export async function addEvent(input: Omit<MeetEvent, 'id'>): Promise<number> {
 
 /** 改项目设置（记录、达标、限额等）；改了记录/达标后，已有成绩需要重算积分 */
 export async function updateEvent(eventId: number, patch: Partial<MeetEvent>): Promise<void> {
-  await db.meetEvents.update(eventId, patch);
-  if ('record' in patch || 'level2' in patch || 'direction' in patch) {
-    await recalcEventPoints(eventId);
-  }
-  // 项目里改了校记录 → 同步写进校记录榜，避免两处各说各话
-  if ('record' in patch) {
-    const event = await db.meetEvents.get(eventId);
-    if (event) await syncRecordFromEvent(event);
-  }
+  await db.transaction('rw', db.meets, db.meetEvents, db.results, db.records, async () => {
+    const current = await db.meetEvents.get(eventId);
+    if (!current) throw new Error('项目不存在');
+    validateScoring({...current,...patch});
+    if (['unitId','eventDate','startTime','endTime','venue','minutesPerHeat','minutesPerAthlete'].some(key => key in patch)) {
+      const meet = await db.meets.get(current.meetId);
+      if (!meet) throw new Error('运动会不存在');
+      validateEventSchedule({...current,...patch},meet);
+    }
+    await db.meetEvents.update(eventId, patch);
+    if (['record','level2','direction','pointsTable','placesAwarded','teamMultiplier'].some((key) => key in patch)) await recalcEventPoints(eventId);
+    if ('record' in patch) await syncRecordFromEvent({...current,...patch});
+  });
 }
 
 /** 重新判定某项目所有成绩的双倍标记与积分 */
@@ -67,13 +69,14 @@ export async function recalcEventPoints(eventId: number): Promise<void> {
   const rows = await db.results.where('eventId').equals(eventId).toArray();
   for (const r of rows) {
     const bonus = judgeBonus(event, r.result);
-    const base = r.rank ? POINTS_BY_RANK[r.rank] ?? 0 : r.basePoints ?? 0;
+    const ranked = Number.isSafeInteger(r.rank) && r.rank! > 0;
+    const score = scoreFor(event,ranked ? r.rank : undefined,bonus.multiplier);
     await db.results.update(r.id!, {
       recordBonus: bonus.recordBonus,
       levelBonus: bonus.levelBonus,
       multiplier: bonus.multiplier,
-      basePoints: r.rank ? base : r.basePoints,
-      points: r.rank ? base * bonus.multiplier : r.points,
+      basePoints: ranked ? score.basePoints : r.basePoints,
+      points: ranked ? score.points : r.points,
     });
   }
 }
@@ -95,64 +98,31 @@ export interface EntryRow {
 
 export async function entriesOfEvent(eventId: number): Promise<EntryRow[]> {
   const entries = await db.entries.where('eventId').equals(eventId).toArray();
-  const students = await db.students.bulkGet([...new Set(entries.flatMap((e) => [e.studentId, ...(e.relayMembers ?? [])]))]);
+  const students = await db.students.bulkGet([...new Set(entries.flatMap((e) => entryMemberIds(e)))]);
   const classes = await db.classes.bulkGet([...new Set(entries.map((e) => e.classId))]);
   const sm = new Map(students.filter((s) => !!s).map((s) => [s!.id!, s!]));
   const cm = new Map(classes.filter((c) => !!c).map((c) => [c!.id!, c!]));
   return entries.map((entry) => ({
     entry,
     student: sm.get(entry.studentId),
-    teamMembers: entry.relayMembers?.map((id) => sm.get(id)).filter((student): student is Student => !!student),
+    teamMembers: entryMemberIds(entry).map((id) => sm.get(id)).filter((student): student is Student => !!student),
     cls: cm.get(entry.classId),
   }));
 }
 
-/** 报名校验：每人每项限报一条、每班每项限报人数 */
-export async function addEntry(input: {
-  event: MeetEvent;
-  studentId: number;
-  classId: number;
-  relayMembers?: number[];
-}): Promise<{ ok: boolean; message: string }> {
-  const { event, studentId, classId } = input;
-  const studentIds = [...new Set(input.relayMembers?.length ? input.relayMembers : [studentId])];
-  if (event.eventType === 'relay' && studentIds.length !== 4) return { ok: false, message: '4×100 米接力需要选择 4 名队员' };
-  if (event.eventType === 'relay' && studentIds.some((id) => !id)) return { ok: false, message: '接力队员信息无效' };
-  // 组别限定性别：初中男子项目只能报男生，女子项目只能报女生
-  const needGender = event.group.includes('男子')
-    ? '男'
-    : event.group.includes('女子')
-      ? '女'
-      : null;
-  if (needGender) {
-    const students = await db.students.bulkGet(studentIds);
-    const wrongGender = students.find((student) => student && student.gender !== needGender);
-    if (wrongGender) {
-      return {
-        ok: false,
-        message: `这个项目是${event.group}，只能报${needGender}生（${wrongGender.name} 是${wrongGender.gender}生）`,
-      };
-    }
-  }
-  const same = await db.entries.where('eventId').equals(event.id!).toArray();
-  if (same.some((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)))) {
-    return { ok: false, message: '队员中有人已报名这个项目' };
-  }
-  if (event.limitPerClass && same.filter((e) => e.classId === classId).length >= event.limitPerClass) {
-    return { ok: false, message: `这个项目每班限报 ${event.limitPerClass} 人，已满` };
-  }
-  if (event.limitPerPerson) {
-    const mine = await db.entries.toArray();
-    const studentEntries = mine.filter((entry) => studentIds.some((id) => id === entry.studentId || entry.relayMembers?.includes(id)));
-    const eventIds = studentEntries.map((e) => e.eventId);
-    const events = await db.meetEvents.bulkGet([...new Set(eventIds)]);
-    const inSameMeet = events.filter((e) => e?.meetId === event.meetId).length;
-    if (inSameMeet >= event.limitPerPerson) {
-      return { ok: false, message: `每人限报 ${event.limitPerPerson} 项，已满` };
-    }
-  }
-  await db.entries.add({ eventId: event.id!, studentId: studentIds[0], relayMembers: event.eventType === 'relay' ? studentIds : undefined, classId });
-  return { ok: true, message: '已报名' };
+/** The transaction serializes duplicate/limit checks and insertion; all paths use the pure validator. */
+export async function addEntry(input: EntryCandidate): Promise<{ ok: boolean; message: string; validation?: EntryValidation }> {
+  return db.transaction('rw', [db.meets,db.meetEvents,db.entries,db.students,db.classes,db.enrollments], async () => {
+    const event = input.event.id ? await db.meetEvents.get(input.event.id) : undefined;
+    if (!event) return {ok:false,message:'项目不存在'};
+    const context = await loadEntryContext(event.meetId);
+    if (!context) return {ok:false,message:'运动会不存在'};
+    const validation = validateEntry({...input,event,id:undefined},context);
+    if (validation.status === 'blocked') return {ok:false,message:validation.issues.map((row) => row.message).join('；'),validation};
+    const members = entryMemberIds(input);
+    await db.entries.add({ eventId:event.id!,classId:input.classId,studentId:members[0],relayMembers:input.relayMembers,members:input.members });
+    return {ok:true,message:validation.issues.map((row) => row.message).join('；') || '已报名',validation};
+  });
 }
 
 /** 径赛道次优先顺序：成绩好的靠中间（4、5、3、6、2、7、1、8 道） */
@@ -312,6 +282,10 @@ export async function saveResult(input: {
   round?: 'prelim' | 'final';
   event: MeetEvent;
 }): Promise<BonusJudgement> {
+  const currentEvent = await db.meetEvents.get(input.eventId);
+  if (!currentEvent) throw new Error('项目不存在');
+  validateScoring(currentEvent);
+  scoreFor(currentEvent,input.rank);
   if (input.round === 'prelim') {
     const hit = await db.results.where('eventId').equals(input.eventId).filter((row) => row.studentId === input.studentId).first();
     const patch = { qualifyingResult: input.result, qualifyingRank: input.rank, qualified: false };
@@ -321,20 +295,19 @@ export async function saveResult(input: {
   }
   const attempts = input.attempts?.map((mark) => mark.trim());
   const marks = (attempts ?? []).map((mark) => ({ mark, value: parseMark(mark) })).filter((item): item is { mark: string; value: number } => item.value !== undefined);
-  const bestAttempt = marks.sort((a, b) => directionOf(input.event) === 'lower' ? a.value - b.value : b.value - a.value)[0]?.mark;
+  const bestAttempt = marks.sort((a, b) => directionOf(currentEvent) === 'lower' ? a.value - b.value : b.value - a.value)[0]?.mark;
   const result = bestAttempt ?? input.result;
-  const base = input.rank ? POINTS_BY_RANK[input.rank] ?? 0 : 0;
-  const bonus = judgeBonus(input.event, result);
-  const points = input.rank ? base * bonus.multiplier : undefined;
+  const bonus = judgeBonus(currentEvent, result);
+  const score = scoreFor(currentEvent,input.rank,bonus.multiplier);
   const patch = {
     result,
     attempts,
     rank: input.rank,
-    basePoints: input.rank ? base : undefined,
+    basePoints: score.basePoints,
     recordBonus: bonus.recordBonus,
     levelBonus: bonus.levelBonus,
     multiplier: bonus.multiplier,
-    points,
+    points: score.points,
   };
   const hit = await db.results.where('eventId').equals(input.eventId).filter((r) => r.studentId === input.studentId).first();
   if (hit?.id) {
@@ -552,14 +525,17 @@ export async function meetHistoryOfStudent(studentId: number): Promise<StudentMe
   const eventIds = events.map((e) => e.id!);
   const entries = await db.entries.where('eventId').anyOf(eventIds).toArray();
   const results = await db.results.where('eventId').anyOf(eventIds).toArray();
+  const eventMap = new Map(events.map((event) => [event.id!,event]));
   const classOf = new Map(entries.map((e) => [`${e.eventId}|${e.studentId}`, e.classId]));
   const scores = new Map<number, { points: number; golds: number }>();
   results.forEach((r) => {
     const classId = classOf.get(`${r.eventId}|${r.studentId}`);
     if (!classId) return;
     const cur = scores.get(classId) ?? { points: 0, golds: 0 };
-    cur.points += r.points ?? 0;
-    if (r.rank === 1) cur.golds += 1;
+    const event = eventMap.get(r.eventId)!;
+    const ranked = Number.isSafeInteger(r.rank) && r.rank! > 0;
+    cur.points += ranked ? scoreFor(event,r.rank,judgeBonus(event,r.result).multiplier).points ?? 0 : r.points ?? 0;
+    if (r.rank === 1 && (event.placesAwarded ?? event.pointsTable?.length ?? 8) > 0) cur.golds += 1;
     scores.set(classId, cur);
   });
   const classes = await db.classes.bulkGet([...scores.keys()]);

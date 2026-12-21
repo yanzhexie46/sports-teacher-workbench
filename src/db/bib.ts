@@ -6,6 +6,7 @@
  */
 
 import { db } from './db';
+import { entryMemberIds } from './meetRules';
 import type { ClassRecord } from './types';
 
 const PER_GRADE = 10;
@@ -44,7 +45,8 @@ export async function buildBibs(meetId: number): Promise<Map<number, BibInfo>> {
   const events = await db.meetEvents.where('meetId').equals(meetId).toArray();
   const eventIds = events.map((e) => e.id!);
   if (!eventIds.length) return new Map();
-  const entries = await db.entries.where('eventId').anyOf(eventIds).toArray();
+  const original = await db.entries.where('eventId').anyOf(eventIds).toArray();
+  const entries = original.flatMap((entry) => entryMemberIds(entry).map((studentId) => ({...entry,studentId})));
   entries.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
 
   const studentIds = [...new Set(entries.map((e) => e.studentId))];
