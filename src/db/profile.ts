@@ -160,11 +160,15 @@ export async function buildProfile(input: ProfileInput): Promise<Profile> {
 }
 
 /** 组合查询：学生档案页用 */
-export async function profileOfStudent(studentId: number): Promise<Profile | undefined> {
+export async function profileOfStudent(studentId: number, semesterId?: number): Promise<Profile | undefined> {
   const student = await db.students.get(studentId);
   if (!student) return undefined;
-  const tests = await db.fitnessTests.where('studentId').equals(studentId).toArray();
-  const observations = await db.observations.where('studentId').equals(studentId).toArray();
+  const tests = await db.fitnessTests.where('studentId').equals(studentId).filter(t => semesterId === undefined || t.semesterId === semesterId).toArray();
+  let observations = await db.observations.where('studentId').equals(studentId).toArray();
+  if (semesterId !== undefined) {
+    const lessons = new Set((await db.lessons.where('semesterId').equals(semesterId).toArray()).map(l => l.id));
+    observations = observations.filter(o => lessons.has(o.lessonId));
+  }
 
   const enr = await db.enrollments.where('studentId').equals(studentId).toArray();
   const currentYear = await db.years.filter((y) => y.isCurrent).first();

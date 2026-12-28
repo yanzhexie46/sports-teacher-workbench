@@ -30,11 +30,11 @@ export default function ProfilesPage() {
   const activeClassId = classId ?? classes?.[0]?.id ?? null;
 
   const rows = useLiveQuery(async () => {
-    if (!activeClassId) return [];
+    if (!activeClassId || !activeSemesterId) return [];
     const roster = await listStudentsOfClass(activeClassId);
     const out: Array<{ id: number; name: string; studentNo?: string; profile?: Profile; avg?: number }> = [];
     for (const r of roster) {
-      const p = await profileOfStudent(r.student.id!);
+      const p = await profileOfStudent(r.student.id!, activeSemesterId ?? undefined);
       const scores = (p?.dims ?? []).map((d) => d.score).filter((s): s is number => typeof s === 'number');
       const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : undefined;
       out.push({ id: r.student.id!, name: r.student.name, studentNo: r.student.schoolNo, profile: p, avg });

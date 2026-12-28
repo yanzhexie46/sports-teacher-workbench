@@ -150,17 +150,17 @@ export default function StudentDetail() {
   // 体测成绩转成「项目 × 测试时间」的对照表
   const pivot = useMemo(() => {
     const rows = fitnessRows?.rows ?? [];
-    const dates = [...new Set(rows.map((r) => r.test.testedAt ?? '').filter(Boolean))].sort();
+    const dates = [...new Set(rows.map((r) => r.semester ? `${r.semester.startDate} ${r.semester.name}` : `学期${r.test.semesterId}`).filter(Boolean))].sort();
     const orderOf = (key: string) => {
       const i = FITNESS_ITEMS.findIndex((x) => x.key === key);
       return i < 0 ? 99 : i;
     };
     const items = [...new Set(rows.map((r) => r.test.item))].sort((a, b) => orderOf(a) - orderOf(b));
     const cells = new Map<string, Map<string, { value: number; unit: string }>>();
-    for (const { test } of rows) {
-      if (!test.testedAt) continue;
+    for (const { test, semester } of rows) {
+      const column = semester ? `${semester.startDate} ${semester.name}` : `学期${test.semesterId}`;
       const m = cells.get(test.item) ?? new Map();
-      m.set(test.testedAt, { value: test.value, unit: test.unit });
+      m.set(column, { value: test.value, unit: test.unit });
       cells.set(test.item, m);
     }
     return { dates, items, cells };
@@ -433,8 +433,8 @@ export default function StudentDetail() {
             还没有可用的评分数据。先在「体测与素质」录入成绩（至少 3 项才会出雷达图），课堂技能评分会自动并入。
           </p>
         ) : (
-          <div className="mt-3 grid gap-6 lg:grid-cols-[340px,1fr]">
-            <div className="flex items-center justify-center rounded-lg bg-slate-50/60 p-2">
+          <div className="mt-3 grid grid-cols-1 min-w-0 gap-6 lg:grid-cols-[340px,1fr]">
+            <div className="flex min-w-0 max-w-full items-center justify-center rounded-lg bg-slate-50/60 p-2">
               <RadarChart
                 points={DIMENSIONS.map((d) => ({
                   label: d.label,
@@ -445,7 +445,7 @@ export default function StudentDetail() {
               />
             </div>
 
-            <div>
+            <div className="min-w-0 overflow-x-auto">
               <Table>
                 <thead>
                   <tr>
