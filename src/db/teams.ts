@@ -121,7 +121,15 @@ export async function addPlan(input: Omit<TrainingPlan, 'id'>) {
 }
 
 export async function updatePlan(id: number, patch: Partial<TrainingPlan>) {
-  await db.trainingPlans.update(id, patch);
+  await db.transaction('rw',db.trainingPlans,async () => {
+    const current=await db.trainingPlans.get(id);
+    if (!current) throw new Error('计划不存在');
+    const next={...current,...patch};
+    if (!Number.isSafeInteger(next.weekNo) || next.weekNo < 1) throw new Error('周次须为正整数');
+    const duplicate=await db.trainingPlans.where('teamId').equals(next.teamId).filter(p => p.id !== id && p.phase === next.phase && p.weekNo === next.weekNo).first();
+    if (duplicate) throw new Error('该阶段的这一周已有训练计划');
+    await db.trainingPlans.update(id,patch);
+  });
 }
 
 export async function deletePlan(id: number) {
@@ -147,13 +155,16 @@ export async function saveLog(input: {
   duration?: number;
   note?: string;
 }) {
+  if (!input.date || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date))) throw new Error('请选择有效训练日期');
   const existing = await db.trainingLogs
     .where('teamId')
     .equals(input.teamId)
     .filter((l) => l.date === input.date && l.athleteId === input.athleteId)
     .first();
   if (existing?.id) {
-    await db.trainingLogs.update(existing.id, input);
+    const next={...existing,...input};
+    if (!next.attendance && next.completion === undefined && next.rpe === undefined && next.duration === undefined && !next.note?.trim()) await db.trainingLogs.delete(existing.id);
+    else await db.trainingLogs.update(existing.id, input);
     return;
   }
   if (!input.attendance && input.completion === undefined && input.rpe === undefined && input.duration === undefined && !input.note?.trim()) return;
@@ -161,6 +172,7 @@ export async function saveLog(input: {
 }
 
 export async function markAllPresent(teamId: number, date: string, athletes: Athlete[]) {
+  if (!date) throw new Error('请选择训练日期');
   for (const a of athletes) {
     await saveLog({ teamId, date, athleteId: a.id, attendance: '出勤' });
   }
@@ -188,7 +200,7 @@ export async function athleteStats(teamId: number): Promise<AthleteStat[]> {
     const present = mine.filter((l) => l.attendance === '出勤').length;
     const leave = mine.filter((l) => l.attendance === '请假').length;
     const absent = mine.filter((l) => l.attendance === '缺席').length;
-    const rpes = mine.map((l) => l.rpe).filter((v): v is number => typeof v === 'number');
+    const rpes = logs.filter(l => l.athleteId === athlete.id).map((l) => l.rpe).filter((v): v is number => typeof v === 'number');
     return {
       athleteId: athlete.id,
       studentId: student.id!,

@@ -313,6 +313,7 @@ function Roster({ teamId, onNotice }: { teamId: number; onNotice: (s: string) =>
                   <Button
                     variant="ghost"
                     onClick={async () => {
+                      if (!confirm('确认移出该队员？这将删除其在本队的全部训练日志。')) return;
                       await removeAthlete(athlete.id!);
                       onNotice('已移出队伍');
                     }}
@@ -362,7 +363,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                   <Select
                     value={p.phase}
                     onChange={async (e) => {
-                      await updatePlan(p.id!, { phase: e.target.value as TrainingPlan['phase'] });
+                      try { await updatePlan(p.id!, { phase: e.target.value as TrainingPlan['phase'] }); } catch(error) { onNotice(error instanceof Error ? error.message : '修改失败'); }
                     }}
                   >
                     {PHASES.map((ph) => (
@@ -407,6 +408,7 @@ function Plans({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => 
                   <Button
                     variant="ghost"
                     onClick={async () => {
+                      if (!confirm('确认删除该周训练计划？')) return;
                       await deletePlan(p.id!);
                       onNotice('已删除该周计划');
                     }}
@@ -519,6 +521,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
   }, [logs]);
 
   const save = async (athleteId: number, patch: Partial<TrainingLog>) => {
+    if (!date) { onNotice('请选择训练日期'); return; }
     if (!logs) return;
     if (patch.completion !== undefined && (!Number.isFinite(patch.completion) || patch.completion < 0 || patch.completion > 100)) { onNotice('完成度须在 0–100% 之间'); return; }
     if (patch.rpe !== undefined && (!Number.isFinite(patch.rpe) || patch.rpe < 1 || patch.rpe > 10)) { onNotice('RPE 须在 1–10 之间'); return; }
@@ -536,6 +539,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
         <Button
           variant="secondary"
           onClick={async () => {
+            if (!date) { onNotice('请选择训练日期'); return; }
             if ((logs ?? []).some((log) => log.attendance === '请假' || log.attendance === '缺席') && !confirm(`${date} 已有请假或缺席记录，确定全部改为出勤吗？`)) return;
             await markAllPresent(teamId, date, (rows ?? []).map((r) => r.athlete));
             setVersion((v) => v + 1);
@@ -544,6 +548,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
         >
           <Users size={16} /> 全员出勤
         </Button>
+        {!date ? <p className="text-sm text-rose-600">请选择训练日期后录入</p> : null}
         <div className="ml-auto text-sm text-slate-500">
           已记录 {byAthlete.size} / {rows?.length ?? 0} 人
         </div>
@@ -583,7 +588,7 @@ function Logs({ teamId, onNotice }: { teamId: number; onNotice: (s: string) => v
             </tr>
           </thead>
           <tbody>
-            {(logs ? rows : []).map(({ athlete, student }, i) => {
+            {(logs && date ? rows : []).map(({ athlete, student }, i) => {
               const log = byAthlete.get(athlete.id!);
               return (
                 <tr key={athlete.id}>
@@ -715,7 +720,7 @@ function Archive({ teamId }: { teamId: number }) {
                     <span className="text-rose-600">{s.absent}</span>
                   </Td>
                   <Td>
-                    <Badge tone={s.rate >= 90 ? 'green' : s.rate >= 70 ? 'amber' : 'rose'}>{s.rate}%</Badge>
+                    <Badge tone={!s.sessions ? 'slate' : s.rate >= 90 ? 'green' : s.rate >= 70 ? 'amber' : 'rose'}>{s.sessions ? `${s.rate}%` : '—'}</Badge>
                   </Td>
                   <Td className="text-slate-600">{s.avgRpe ?? '—'}</Td>
                 </tr>
