@@ -1,6 +1,14 @@
-# 田径赛事第二轮迭代报告（待确认）
+# 田径赛事第二轮迭代报告（已合并部署）
 
-本轮在 `feat/meet-round2` 完成五阶段开发。基线为 `b9d31b1de3c7efe94637e1fa3ca90525dc8b03de`，每阶段分别提交；本报告随第五阶段提交。尚未合并 main，尚未更新公开演示站。
+本轮在 `feat/meet-round2` 完成五阶段开发，基线为 `b9d31b1de3c7efe94637e1fa3ca90525dc8b03de`，每阶段分别提交。用户已完成推送与合并，公开演示站的自动部署记录显示成功。
+
+## 合并与部署状态
+
+- 功能分支提交：`bb2681cb2f1f5dfcdd89dcc579b32dae13b40676`，与本地五阶段代码一致。
+- 合并后的主分支提交：`28a78dc6744f9b5d1d9197f4757a622553c9a275`。
+- 最近一次远端核验的 main 提交：`f44489d22adbbb4b098aa81f8c6cb738aac56019`（更新合并后的 README 文案）。该提交包含全部五阶段提交，与功能分支相比仅 README 不同。
+- [GitHub Actions 部署记录](https://github.com/yanzhexie46/sports-teacher-workbench/actions/runs/50852519291)：`completed / success`，对应上述 main 提交。
+- [公开演示地址](https://yanzhexie46.github.io/sports-teacher-workbench/#/meets)。本次状态核验检查了远端提交和部署记录，未重新执行公开站的完整功能验收。
 
 ## 迭代前后
 
@@ -20,7 +28,7 @@
 2. `4f7a5a9fb56c264a9b98ec0d347640d36c5d2643` — Stage 2: configurable scoring presets and atomic batch application
 3. `86a90dae0ad9a70555d190ac8c0cf685be2f08f2` — Stage 3: copy event settings across groups without replacing entries
 4. `369f170706f6b1eefd52c67036f7912e9578d5c4` — Stage 4: athlete overlap matrix and shared schedule conflict detection
-5. 本报告所在提交 — Stage 5: meet sessions, duration estimates and schedule review
+5. `bb2681cb2f1f5dfcdd89dcc579b32dae13b40676` — Meet scheduling round 2: five stages (pending Muse verification)（实际包含第五阶段实现及本轮报告；提交标题保留原文）
 
 ## 业务口径
 
@@ -45,15 +53,15 @@
 
 使用独立 Chromium 浏览器上下文和明确标记为“虚构”的学生、班级、赛事，未访问教师实际使用中的浏览器数据库。每阶段保留截图、检查结果 JSON 和构建日志，最终代码重新执行阶段一至五。
 
-- 每阶段 `npm run build` 通过；最终普通构建和 `npm run build:demo` 均通过。
+- 每阶段 `npm run build` 通过；最终普通构建和 `npm run build:demo` 均通过。同步报告前再次对当前本地提交执行普通构建，结果通过。
 - 普通开发版验证报名额度、同队全成员校验、规则收紧标记、计分/重算/回滚、复制策略、矩阵人数、时段冲突、单元改派、非法输入拒绝、预计时长及备份恢复。
 - 60 项目矩阵在本机单次回归中，纯计算约 1ms、开发环境渲染约 144ms；仅为该测试数据和设备的观察值。
-- 演示构建通过本机严格静态服务器验证 `/sports-teacher-workbench/` 资源前缀、Hash 深链接及刷新、界面导入 JSON、矩阵和计分/复制入口、390px 手机赛程编辑及刷新持久化。没有部署到公开站。
+- 演示构建通过本机严格静态服务器验证 `/sports-teacher-workbench/` 资源前缀、Hash 深链接及刷新、界面导入 JSON、矩阵和计分/复制入口、390px 手机赛程编辑及刷新持久化。这 7 项是发布前的本机静态产物验收；其后用户完成推送合并，公开站自动部署成功，见上方部署记录。
 - Word 秩序册、Excel 报名表、CSV 实际下载成功。DOCX/XLSX 的 ZIP 校验及全部 XML 解析通过；秩序册仍保留原六节，带有单元、窗口和预计时长。未使用 Microsoft Word/Excel 人工逐页审阅版式。
 - 检查过程中未记录浏览器页面错误或控制台错误。构建仍有已有的混合导入和大分包警告；本轮未扩展为打包优化工作。
 - 新字段均可选，Dexie 表/索引未变；包清单、锁文件、MIT 许可证未改；无新增运行时依赖。
 
-## 建议确认路径
+## 后续使用核对路径
 
 1. 新建一届赛事和两个单元，给各班选择普通、接力、集体项目并调整本届报名规则，检查超限提示。
 2. 对三个项目应用 7 分制，再改成一套自定义表；录入名次和成绩，核对项目分与团体分。
@@ -61,4 +69,4 @@
 4. 在矩阵查看共同运动员；赛程中先只分配同单元，再填写重叠/不重叠具体时间，对照提示区别。
 5. 导出 JSON 备份和秩序册，确认学校实际采用的名次计分、比赛节奏和打印版式合适。
 
-用户确认后，再单独执行合并与发布。当前分支推送不会触发仅监听 main 的 Pages 发布流程。
+本轮功能已合并部署。后续由用户继续在实际课堂和 Muse 测试中核对业务适配性。此次仅同步本地报告，未修改业务代码，未执行推送、合并或部署。
