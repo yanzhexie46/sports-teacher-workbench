@@ -34,6 +34,7 @@ export async function createUnit(input: {
   name: string;
   lessonCount: number;
 }): Promise<number> {
+  if (!Number.isSafeInteger(input.lessonCount) || input.lessonCount < 1) throw new Error('计划课时须为正整数');
   const sport = input.sport.trim();
   const name = input.name.trim();
   if (!name) throw new Error('单元名称不能为空');
@@ -45,7 +46,7 @@ export async function createUnit(input: {
     sport: sport || '综合',
     name,
     order,
-    lessonCount: Math.max(1, Math.round(input.lessonCount) || 1),
+    lessonCount: input.lessonCount,
   });
 }
 
@@ -154,7 +155,8 @@ export async function addSlot(input: {
   note?: string;
 }): Promise<number> {
   const weekday = Math.max(1, Math.min(7, Math.round(input.weekday)));
-  const period = Math.max(1, Math.min(12, Math.round(input.period)));
+  if (!Number.isInteger(input.period) || input.period < 1 || input.period > 12) throw new Error('节次须为 1 至 12');
+  const period = input.period;
   const dup = await db.timetable
     .filter(
       (s) =>
@@ -280,7 +282,7 @@ export async function fillSchedule(
   const units = await listUnits(classId, semesterId);
   const quota = units.map((u) => ({
     unit: u,
-    left: Math.max(0, u.lessonCount - existing.filter((l) => l.unitId === u.id).length),
+    left: Math.max(0, u.lessonCount - existing.filter((l) => l.unitId === u.id && l.kind !== 'extra').length),
   }));
 
   let seq = existing.reduce((m, l) => Math.max(m, l.seq), 0);
@@ -322,9 +324,13 @@ export async function insertLesson(input: {
   unitId?: number;
   note?: string;
 }): Promise<number> {
+  const semester = await getSemester(input.semesterId);
+  if (!semester || !input.date || input.date < semester.startDate || input.date > semester.endDate || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || new Date(`${input.date}T12:00:00`).toISOString().slice(0, 10) !== input.date) throw new Error('补课日期须填写且在本学期范围内');
   const all = await listLessons(input.classId, input.semesterId);
+  if (!Number.isInteger(input.period) || input.period < 1 || input.period > 12) throw new Error('节次须为 1 至 12');
+  const period = input.period;
+  if (all.some((lesson) => lesson.date === input.date && lesson.period === period)) throw new Error(`${input.date} 第 ${period} 节本班已有课次，请选择其他时间`);
   const seq = all.reduce((m, l) => Math.max(m, l.seq), 0) + 1;
-  const period = Math.max(1, Math.min(12, Math.round(input.period) || 1));
   // 同一时间别的班已经在上课 → 冲突，不能补
   const clash = (await db.lessons.where('semesterId').equals(input.semesterId).toArray()).find(
     (l) => l.classId !== input.classId && l.date === input.date && l.period === period,

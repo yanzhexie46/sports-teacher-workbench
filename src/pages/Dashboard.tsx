@@ -44,7 +44,8 @@ export default function Dashboard() {
     const withTimetable = new Set(slots.map((s) => s.classId));
     const noTimetable = yearClasses.filter((c) => !withTimetable.has(c.id!));
 
-    const obsLessonIds = new Set((await db.observations.toArray()).map((o) => o.lessonId));
+    const observations = await db.observations.toArray();
+    const obsLessonIds = new Set(observations.filter((o) => [o.participation,o.cooperation,o.skill,o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim()).map((o) => o.lessonId));
     const pendingObs = lessons.filter((l) => l.status === '已上' && !obsLessonIds.has(l.id!)).length;
 
     const [entryCount, resultCount] = await Promise.all([db.entries.count(), db.results.count()]);
@@ -67,7 +68,7 @@ export default function Dashboard() {
       db.fitnessTests.count(),
       db.meets.count(),
       db.teams.count(),
-      db.observations.count(),
+      db.observations.filter((o) => [o.participation,o.cooperation,o.skill,o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim()).count(),
     ]);
     return { classes, students, plans, lessons, done, fitness, meets, teams, observations };
   }, []);
