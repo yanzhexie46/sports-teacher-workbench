@@ -45,15 +45,14 @@ export async function upsertObservation(
 ): Promise<void> {
   const existing = await db.observations.where('lessonId').equals(lessonId).filter((o) => o.studentId === studentId).first();
   if (existing?.id) {
-    await db.observations.update(existing.id, patch);
+    const next = { ...existing, ...patch };
+    const empty = !['participation','cooperation','skill','discipline'].some((key) => typeof next[key as keyof Observation] === 'number') && !(next.tags?.length) && !next.comment?.trim();
+    if (empty) await db.observations.delete(existing.id); else await db.observations.update(existing.id, patch);
     return;
   }
-  await db.observations.add({
-    lessonId,
-    studentId,
-    createdAt: Date.now(),
-    ...patch,
-  });
+  const row = { lessonId, studentId, createdAt: Date.now(), ...patch };
+  if (!['participation','cooperation','skill','discipline'].some((key) => typeof row[key as keyof Observation] === 'number') && !row.tags?.length && !row.comment?.trim()) return;
+  await db.observations.add(row);
 }
 
 export async function removeObservation(lessonId: number, studentId: number): Promise<void> {

@@ -73,6 +73,8 @@ export default function ProgressBoard({
   async function handleCreateUnit() {
     setError('');
     try {
+      const count = Number(lessonCount);
+      if (!Number.isSafeInteger(count) || count < 1) throw new Error('计划课时须为正整数');
       await createUnit({
         classId,
         semesterId,
@@ -124,6 +126,9 @@ export default function ProgressBoard({
   async function handleInsertLesson() {
     setError('');
     try {
+      if (!extraDate) throw new Error('请选择补课日期');
+      const chosenPeriod = Number(extraPeriod);
+      if (!Number.isInteger(chosenPeriod) || chosenPeriod < 1 || chosenPeriod > 12) throw new Error('节次须为 1 至 12');
       await insertLesson({
         classId,
         semesterId,
@@ -330,6 +335,7 @@ export default function ProgressBoard({
             variant="secondary"
             onClick={() => {
               setError('');
+              setExtraUnit('');
               setExtraOpen(true);
             }}
           >
@@ -406,9 +412,11 @@ export default function ProgressBoard({
                           className="w-20 py-1 text-xs"
                           onBlur={(e) => {
                             const raw = e.target.value.trim();
-                            void updateLesson(l.id!, {
-                              achievement: raw === '' ? undefined : Math.max(0, Math.min(100, Number(raw))),
-                            });
+                            if (!raw) { void updateLesson(l.id!, { achievement: undefined }); return; }
+                            const value = Number(raw);
+                            if (!Number.isFinite(value) || value < 0 || value > 100) { alert('达成度须为 0 到 100 之间的数值，未保存'); e.target.value = String(l.achievement ?? ''); return; }
+                            if (l.status !== '已上') { alert('当前课次尚未标记为已上，达成度暂不保存'); e.target.value = String(l.achievement ?? ''); return; }
+                            void updateLesson(l.id!, { achievement: value });
                           }}
                         />
                         {typeof l.achievement === 'number' ? (

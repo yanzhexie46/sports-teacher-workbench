@@ -30,6 +30,7 @@ const TABLE_LABELS: Record<string, string> = {
   enrollments: '就读记录',
   units: '单元',
   lessons: '课次',
+  timetable: '课表',
   plans: '教案',
   attendance: '考勤',
   observations: '课堂观察',

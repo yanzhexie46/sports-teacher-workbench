@@ -327,8 +327,33 @@ export function validateBackup(data: unknown): BackupFile {
   const missing = db.tables.filter((table) => !Object.prototype.hasOwnProperty.call(file.tables, table.name)).map((table) => table.name);
   if (missing.length) throw new Error(`备份缺少 ${missing.length} 张数据表（${missing.join('、')}），已取消导入。`);
   if (db.tables.some((table) => !Array.isArray(file.tables[table.name]))) throw new Error('备份中的数据表格式不正确，已取消导入。');
+  if (file.schemaVersion !== 1) throw new Error('备份版本不受支持，请升级工作台后重试');
+  const required: Record<string,Record<string,string>> = {
+    years:{name:'string'}, semesters:{yearId:'number',name:'string',startDate:'string',endDate:'string'},classes:{yearId:'number',name:'string',grade:'number'},
+    students:{name:'string',gender:'string'},enrollments:{studentId:'number',classId:'number'},units:{classId:'number',semesterId:'number',name:'string',lessonCount:'number'},
+    lessons:{classId:'number',semesterId:'number',date:'string',period:'number'},timetable:{classId:'number',semesterId:'number',weekday:'number',period:'number'},
+    plans:{title:'string'},attendance:{lessonId:'number',studentId:'number'},observations:{lessonId:'number',studentId:'number'},fitnessTests:{studentId:'number',semesterId:'number',item:'string',value:'number'},
+    fitnessStandards:{item:'string',gender:'string'},meets:{name:'string',startDate:'string',endDate:'string'},meetEvents:{meetId:'number',name:'string'},entries:{eventId:'number',studentId:'number',classId:'number'},results:{eventId:'number',studentId:'number'},
+    teams:{name:'string'},athletes:{teamId:'number',studentId:'number'},trainingPlans:{teamId:'number',phase:'string',weekNo:'number'},trainingLogs:{teamId:'number',date:'string'},records:{eventName:'string',group:'string',mark:'string'}
+  };
+  const tables: Record<string,unknown[]> = {};
+  for (const table of db.tables) {
+    const unique = new Map<number,unknown>();
+    file.tables[table.name].forEach((value,index) => {
+      const fail = (field: string): never => {throw new Error(`备份表 ${table.name} 第 ${index+1} 行的 ${field} 无效，已取消导入`);};
+      if (!value || typeof value !== 'object' || Array.isArray(value)) fail('记录');
+      const row = value as Record<string,unknown>;
+      if (!Number.isSafeInteger(row.id) || Number(row.id) <= 0) fail('id');
+      for (const [key,type] of Object.entries(required[table.name] ?? {})) {
+        if (typeof row[key] !== type || (type === 'string' && !(row[key] as string).trim()) || (type === 'number' && !Number.isFinite(row[key]))) fail(key);
+      }
+      if (table.name === 'students' && !['男','女'].includes(row.gender as string)) fail('gender');
+      unique.set(row.id as number,value);
+    });
+    tables[table.name] = [...unique.values()];
+  }
   if (Object.prototype.hasOwnProperty.call(file, 'schoolTimes')) validateSchoolTimes(file.schoolTimes);
-  return file;
+  return {...file,tables};
 }
 
 export async function importAll(data: unknown) {

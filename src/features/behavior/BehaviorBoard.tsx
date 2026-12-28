@@ -55,7 +55,7 @@ export default function BehaviorBoard({ classId, semesterId }: { classId: number
 
   async function bulkFour() {
     if (!lessonId || !roster?.length) return;
-    if (!confirm(`给全班 ${roster.length} 人记「各项 4 分」，已有记录会被覆盖，继续？`)) return;
+    if (!confirm(`给全班 ${roster.length} 人记「各项 4 分」，已有评分会被覆盖，标签与评语保留，继续？`)) return;
     for (const row of roster) {
       await upsertObservation(lessonId, row.student.id!, {
         participation: 4,

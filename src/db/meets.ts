@@ -490,7 +490,7 @@ export interface StudentMeetRow {
 
 /** 某个学生所有运动会的成绩（只含有成绩的），按日期升序 */
 export async function meetHistoryOfStudent(studentId: number): Promise<StudentMeetRow[]> {
-  const entries = await db.entries.where('studentId').equals(studentId).toArray();
+  const entries = await db.entries.filter(entry => entryMemberIds(entry).includes(studentId)).toArray();
   const rows: StudentMeetRow[] = [];
   for (const entry of entries) {
     const event = await db.meetEvents.get(entry.eventId);
@@ -498,7 +498,7 @@ export async function meetHistoryOfStudent(studentId: number): Promise<StudentMe
     const res = await db.results
       .where('eventId')
       .equals(entry.eventId)
-      .filter((r) => r.studentId === studentId)
+      .filter((r) => r.studentId === entry.studentId)
       .first();
     if (!res?.result) continue;
     const meet = await db.meets.get(event.meetId);
