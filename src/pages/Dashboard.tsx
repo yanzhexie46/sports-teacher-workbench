@@ -22,6 +22,10 @@ import { useLocalNow } from '../lib/schoolTimes';
 import { classLabel, todayISO } from '../lib/format';
 import ScheduleOverview from '../features/progress/ScheduleOverview';
 
+function isDashboardSchoolYear(value: number | undefined, current: number | undefined): boolean {
+  return current !== undefined && value === current
+}
+
 export default function Dashboard() {
   useLocalNow(); // Keep the page's date header in sync when a tab stays open overnight.
   const [stepsExpanded, setStepsExpanded] = useState(false);
@@ -33,44 +37,94 @@ export default function Dashboard() {
 
   // 今日课次 + 课后待补录的提醒（数据都在本机，本地算，不发请求）
   const todo = useLiveQuery(async () => {
-    const lessons = await db.lessons.toArray();
     // 还没填固定课表的班级（排课按学校统一课表，不再逐节手排）
-    const currentYear = await db.years.filter((y) => y.isCurrent).first();
+    const currentYear = await getCurrentYear();
     const yearClasses = currentYear ? await db.classes.where('yearId').equals(currentYear.id!).toArray() : [];
     const semesterNow = await getCurrentSemester();
+    const yearSemesters = currentYear ? await db.semesters.where('yearId').equals(currentYear.id!).toArray() : [];
+    const semesterIds = yearSemesters.map((s) => s.id!);
+    const lessons = semesterIds.length ? await db.lessons.where('semesterId').anyOf(semesterIds).toArray() : [];
     const slots = semesterNow
       ? await db.timetable.where('semesterId').equals(semesterNow.id!).toArray()
       : [];
     const withTimetable = new Set(slots.map((s) => s.classId));
     const noTimetable = yearClasses.filter((c) => !withTimetable.has(c.id!));
 
-    const observations = await db.observations.toArray();
-    const obsLessonIds = new Set(observations.filter((o) => [o.participation,o.cooperation,o.skill,o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim()).map((o) => o.lessonId));
-    const pendingObs = lessons.filter((l) => l.status === '已上' && !obsLessonIds.has(l.id!)).length;
+    const classIds = yearClasses.map((c) => c.id!);
+    const enrollments = classIds.length ? await db.enrollments.where('classId').anyOf(classIds).toArray() : [];
+    const activeEnrollments = enrollments.filter((e) => e.status === '在读' || e.status === '转入');
+    const rosterByClass = new Map<number, Set<number>>();
+    activeEnrollments.forEach((enrollment) => {
+      const roster = rosterByClass.get(enrollment.classId) ?? new Set<number>();
+      roster.add(enrollment.studentId);
+      rosterByClass.set(enrollment.classId, roster);
+    });
+    const lessonIds = lessons.map((lesson) => lesson.id!);
+    const observations = lessonIds.length ? await db.observations.where('lessonId').anyOf(lessonIds).toArray() : [];
+    const hasObservation = (o: (typeof observations)[number]) => [o.participation, o.cooperation, o.skill, o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim();
+    const pendingObs = lessons
+      .filter((lesson) => lesson.status === '已上')
+      .flatMap((lesson) => {
+        const roster = rosterByClass.get(lesson.classId) ?? new Set<number>();
+        if (roster.size === 0) return [];
+        const recorded = new Set(observations.filter((o) => o.lessonId === lesson.id && roster.has(o.studentId) && hasObservation(o)).map((o) => o.studentId));
+        const classRecord = yearClasses.find((item) => item.id === lesson.classId);
+        return recorded.size < roster.size && classRecord
+          ? [{ lesson, className: classLabel(classRecord), recorded: recorded.size, total: roster.size }]
+          : [];
+      });
 
-    const [entryCount, resultCount] = await Promise.all([db.entries.count(), db.results.count()]);
+    const currentMeets = currentYear ? (await db.meets.toArray()).filter((meet) => isDashboardSchoolYear(meet.yearId, currentYear.id)) : [];
+    const currentEvents = currentMeets.length
+      ? await db.meetEvents.where('meetId').anyOf(currentMeets.map((meet) => meet.id!)).toArray()
+      : [];
+    const currentEventIds = currentEvents.map((event) => event.id!);
+    const [entries, results] = currentEventIds.length
+      ? await Promise.all([
+          db.entries.where('eventId').anyOf(currentEventIds).toArray(),
+          db.results.where('eventId').anyOf(currentEventIds).toArray(),
+        ])
+      : [[], []];
+    const resultByEntry = new Map(results.map((result) => [`${result.eventId}|${result.studentId}`, result]));
+    const eventById = new Map(currentEvents.map((event) => [event.id!, event]));
+    let pendingPeople = 0;
+    let pendingTeams = 0;
+    for (const entry of entries) {
+      const event = eventById.get(entry.eventId);
+      if (!event || resultByEntry.get(`${entry.eventId}|${entry.studentId}`)?.result?.trim()) continue;
+      if (event.eventType === 'relay' || event.eventType === 'team' || event.name.includes('接力')) pendingTeams += 1;
+      else pendingPeople += 1;
+    }
     return {
       pendingObs,
-      pendingEntries: Math.max(0, entryCount - resultCount),
+      pendingPeople,
+      pendingTeams,
       noTimetableCount: noTimetable.length,
       noTimetableNames: noTimetable.map((c) => classLabel(c)),
+      hasYearClasses: yearClasses.length > 0,
       semesterLabel: semesterNow ? `${semesterNow.name}` : '',
     };
   }, []);
   const stats = useLiveQuery(async () => {
     const current = await getCurrentYear();
-    const [classes, students, plans, lessons, done, fitness, meets, teams, observations] = await Promise.all([
-      current ? db.classes.where('yearId').equals(current.id!).count() : 0,
-      db.students.count(),
+    const semesters = current ? await db.semesters.where('yearId').equals(current.id!).toArray() : [];
+    const semesterIds = semesters.map((s) => s.id!);
+    const classes = current ? await db.classes.where('yearId').equals(current.id!).toArray() : [];
+    const classIds = classes.map((c) => c.id!);
+    const enrollments = classIds.length ? await db.enrollments.where('classId').anyOf(classIds).toArray() : [];
+    const semesterLessons = semesterIds.length ? await db.lessons.where('semesterId').anyOf(semesterIds).toArray() : [];
+    const lessonIds = semesterLessons.map((lesson) => lesson.id!);
+    const [students, plans, fitness, meets, teams, observations] = await Promise.all([
+      new Set(enrollments.filter((e) => e.status === '在读' || e.status === '转入').map((e) => e.studentId)).size,
       db.plans.count(),
-      db.lessons.count(),
-      db.lessons.filter((l) => l.status === '已上').count(),
-      db.fitnessTests.count(),
-      db.meets.count(),
+      semesterIds.length ? db.fitnessTests.where('semesterId').anyOf(semesterIds).count() : 0,
+      current ? db.meets.filter((meet) => isDashboardSchoolYear(meet.yearId, current.id)).count() : 0,
       db.teams.count(),
-      db.observations.filter((o) => [o.participation,o.cooperation,o.skill,o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim()).count(),
+      lessonIds.length ? db.observations.where('lessonId').anyOf(lessonIds).filter((o) => [o.participation,o.cooperation,o.skill,o.discipline].some((value) => typeof value === 'number') || !!o.tags?.length || !!o.comment?.trim()).count() : 0,
     ]);
-    return { classes, students, plans, lessons, done, fitness, meets, teams, observations };
+    const lessons = semesterLessons.length;
+    const done = semesterLessons.filter((lesson) => lesson.status === '已上').length;
+    return { classes: classes.length, students, plans, lessons, done, fitness, meets, teams, observations };
   }, []);
 
   const steps = [
@@ -118,14 +172,14 @@ export default function Dashboard() {
     },
     {
       done: (stats?.teams ?? 0) > 0,
-      title: '建运动队',
+      title: '建运动队（累计）',
       desc: '带训计划、训练日志、运动员成绩档案',
       to: '/teams',
       icon: Medal,
     },
     {
       done: (stats?.plans ?? 0) > 0,
-      title: '建立教案库',
+      title: '建立教案库（累计）',
       desc: '整理教案模板，编辑内容并关联到课次',
       to: '/plans',
       icon: BookOpen,
@@ -142,6 +196,11 @@ export default function Dashboard() {
     { label: '体测记录', value: stats?.fitness ?? 0, unit: '条', to: '/fitness' },
     { label: '课堂表现', value: stats?.observations ?? 0, unit: '条', to: '/progress' },
   ];
+  const pendingObservationCount = todo?.pendingObs.length ?? 0;
+  const pendingObservationPreview = todo?.pendingObs.slice(0, 2)
+    .map(({ lesson, className, recorded, total }) => `${className} ${lesson.date} ${recorded}/${total}人`)
+    .join('；');
+  const pendingMeetCount = (todo?.pendingPeople ?? 0) + (todo?.pendingTeams ?? 0);
 
   return (
     <div>
@@ -164,6 +223,7 @@ export default function Dashboard() {
       {seedOpen ? <DemoDataModal onClose={() => setSeedOpen(false)} onDone={(message) => { setSeedOpen(false); setSeedNotice(message); }} /> : null}
       <ScheduleOverview semesterId={semester?.id} />
 
+      <h2 className="mb-2 mt-5 text-sm font-semibold text-slate-700">本学年统计</h2>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-6">
         {cards.map((c) => (
           <Link
@@ -192,24 +252,25 @@ export default function Dashboard() {
           >
             <div className="text-xs text-slate-500">已上但没记课堂表现</div>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-semibold text-slate-900">{todo?.pendingObs ?? 0}</span>
+              <span className="text-xl font-semibold text-slate-900">{pendingObservationCount}</span>
               <span className="text-xs text-slate-400">节</span>
             </div>
             <div className="mt-1 text-xs text-slate-500">
-              {(todo?.pendingObs ?? 0) === 0 ? '都补录完了' : '到「班级 → 课堂表现」按课次补录'}
+              {pendingObservationCount === 0
+                ? '本学年课次都补录完了'
+                : `${pendingObservationPreview}${pendingObservationCount > 2 ? ` 等 ${pendingObservationCount} 节` : ''} · 到「班级 → 课堂表现」补录`}
             </div>
           </Link>
           <Link
             to="/meets"
             className="rounded-lg border border-slate-200 px-3.5 py-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
           >
-            <div className="text-xs text-slate-500">校运会已报名未录成绩</div>
+            <div className="text-xs text-slate-500">本学年校运会待录决赛成绩</div>
             <div className="mt-1 flex items-baseline gap-1">
-              <span className="text-xl font-semibold text-slate-900">{todo?.pendingEntries ?? 0}</span>
-              <span className="text-xs text-slate-400">人</span>
+              <span className="text-xl font-semibold text-slate-900">{todo?.pendingPeople ?? 0} 人 · {todo?.pendingTeams ?? 0} 队</span>
             </div>
             <div className="mt-1 text-xs text-slate-500">
-              {(todo?.pendingEntries ?? 0) === 0 ? '成绩都录完了' : '到「校运会 → 成绩与积分」录入'}
+              {pendingMeetCount === 0 ? '本学年没有待录成绩' : '个人按人计，接力或集体项目按队计 · 到「校运会 → 成绩与积分」录入'}
             </div>
           </Link>
           <Link
@@ -222,7 +283,9 @@ export default function Dashboard() {
               <span className="text-xs text-slate-400">个</span>
             </div>
             <div className="mt-1 truncate text-xs text-slate-500">
-              {(todo?.noTimetableCount ?? 0) === 0
+              {(todo?.hasYearClasses ?? false) === false
+                ? '先建班，再设置固定课表'
+                : (todo?.noTimetableCount ?? 0) === 0
                 ? `本学期每个班都填好了课表`
                 : `${(todo?.noTimetableNames ?? []).slice(0, 2).join('、')}${(todo?.noTimetableCount ?? 0) > 2 ? ' 等' : ''}`}
             </div>
