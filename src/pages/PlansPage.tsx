@@ -46,6 +46,12 @@ const DAY_OPTIONS = [
   { value: 90, label: '最近 90 天' },
 ];
 
+const MAX_SEGMENT_MINUTES = 180;
+
+function isPositiveInteger(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
 export default function PlansPage() {
   const [tab, setTab] = useState<'mine' | 'web'>('mine');
   const [stage, setStage] = useState('');
@@ -63,6 +69,7 @@ export default function PlansPage() {
   const [err, setErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [tagText, setTagText] = useState('');
+  const [pendingCopy, setPendingCopy] = useState<'copy' | 'template' | null>(null);
 
   const plans = useLiveQuery(() => listPlans(), []);
   const units = useLiveQuery(() => db.units.toArray(), []);
@@ -151,7 +158,26 @@ export default function PlansPage() {
       setErr('课题不能为空');
       return;
     }
-    if ((draft.contentTable ?? []).some((segment) => segment.minutes !== undefined && (!Number.isFinite(segment.minutes) || segment.minutes <= 0))) { setErr('分段时长须大于 0 分钟，请检查后保存。'); return; }
+    if (!isPositiveInteger(draft.studentCount)) {
+      setErr('人数须为正整数，请输入大于 0 的整数。');
+      return;
+    }
+    if (!isPositiveInteger(draft.duration ?? 1)) {
+      setErr('课时数须为正整数，请输入大于 0 的整数。');
+      return;
+    }
+    const segmentsToSave = draft.contentTable ?? [];
+    if (segmentsToSave.length === 0) {
+      setErr('教学内容至少保留一段，请添加分段后保存。');
+      return;
+    }
+    const invalidSegment = segmentsToSave.find((segment) =>
+      !Number.isInteger(segment.minutes) || (segment.minutes ?? 0) < 1 || (segment.minutes ?? 0) > MAX_SEGMENT_MINUTES,
+    );
+    if (invalidSegment) {
+      setErr(`每段时长必填，且须为 1–${MAX_SEGMENT_MINUTES} 分钟的整数，请检查后保存。`);
+      return;
+    }
     const tags = Array.from(
       new Set(
         tagText
@@ -165,14 +191,36 @@ export default function PlansPage() {
       .filter(Boolean)
       .map((t) => String(t).trim())
       .filter(Boolean);
-    await updatePlan(active.id!, { ...draft, tags: Array.from(new Set([...tags, ...auto.map((t) => `#${t}`)])) });
+    await updatePlan(active.id!, { ...draft, duration: draft.duration ?? 1, tags: Array.from(new Set([...tags, ...auto.map((t) => `#${t}`)])) });
     sessionStorage.removeItem(`pe-plan-draft-${active.id}`);
     setMsg('已保存');
     setErr('');
+    return true;
+  }
+
+  function hasUnsavedDraft() {
+    if (!active || !draft) return false;
+    const saved = { ...active, contentTable: active.contentTable ?? defaultSegments() };
+    const current = { ...saved, ...draft };
+    return JSON.stringify(current) !== JSON.stringify(saved) || tagText !== (active.tags ?? []).join('、');
+  }
+
+  async function finishPendingCopy(useDraft: boolean) {
+    if (!active || !pendingCopy) return;
+    const action = pendingCopy;
+    setPendingCopy(null);
+    if (useDraft) {
+      const saved = await handleSave();
+      if (!saved) return;
+    }
+    const id = action === 'copy' ? await duplicatePlan(active.id!) : await saveAsTemplate(active.id!);
+    setActiveId(id);
+    setMsg(action === 'copy' ? '已复制为新教案' : '已另存为模板，可在「模板」筛选里找到');
   }
 
   async function handleCopy() {
     if (!active) return;
+    if (hasUnsavedDraft()) { setPendingCopy('copy'); return; }
     const id = await duplicatePlan(active.id!);
     setActiveId(id);
     setMsg('已复制为新教案');
@@ -180,6 +228,7 @@ export default function PlansPage() {
 
   async function handleSaveAsTemplate() {
     if (!active) return;
+    if (hasUnsavedDraft()) { setPendingCopy('template'); return; }
     const id = await saveAsTemplate(active.id!);
     setMsg('已另存为模板，可在「模板」筛选里找到');
     setActiveId(id);
@@ -516,6 +565,8 @@ export default function PlansPage() {
                 <Field label="人数">
                   <Input
                     type="number"
+                    min={1}
+                    step={1}
                     value={draft.studentCount ?? ''}
                     onChange={(e) => set({ studentCount: e.target.value ? Number(e.target.value) : undefined })}
                     placeholder="45"
@@ -524,6 +575,8 @@ export default function PlansPage() {
                 <Field label="课时数">
                   <Input
                     type="number"
+                    min={1}
+                    step={1}
                     value={draft.duration ?? 1}
                     onChange={(e) => set({ duration: Number(e.target.value) })}
                   />
@@ -627,6 +680,9 @@ export default function PlansPage() {
                           <Td>
                             <Input
                               type="number"
+                              min={1}
+                              max={MAX_SEGMENT_MINUTES}
+                              step={1}
                               value={s.minutes ?? ''}
                               onChange={(e) =>
                                 updateSegment(i, { minutes: e.target.value ? Number(e.target.value) : undefined })
@@ -787,6 +843,19 @@ export default function PlansPage() {
           <Button variant="danger" onClick={() => void handleDelete()}>
             删除
           </Button>
+        </div>
+      </Modal>
+      <Modal
+        open={pendingCopy !== null}
+        onClose={() => setPendingCopy(null)}
+        title="发现未保存的教案草稿"
+        description="选择复制或另存为模板时使用的版本。"
+      >
+        <p className="text-sm text-slate-600">当前草稿尚未保存。你可以先保存后继续，或按已保存版本继续，也可以取消操作。</p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={() => setPendingCopy(null)}>取消</Button>
+          <Button variant="secondary" onClick={() => void finishPendingCopy(false)}>按已保存版继续</Button>
+          <Button onClick={() => void finishPendingCopy(true)}>先保存再继续</Button>
         </div>
       </Modal>
     </div>
